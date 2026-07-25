@@ -58,7 +58,6 @@ def inscrever(
                 Inscricao.aluno_id == aluno.id,
                 Turma.disciplina_id == turma.disciplina_id,
                 Turma.tipo == turma.tipo,
-                Inscricao.status != StatusInscricao.fila,
             )
             .first()
         )

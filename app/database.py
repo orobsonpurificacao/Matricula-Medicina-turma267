@@ -23,6 +23,8 @@ def get_db():
 def init_db():
     Base.metadata.create_all(bind=engine)
     _migrar_colunas_novas()
+    _deduplicar_inscricoes()
+    _criar_indices_unicos()
     _seed_disciplinas()
     _seed_periodo()
 
@@ -65,6 +67,74 @@ def _migrar_colunas_novas():
             for nome, definicao in colunas_novas.items():
                 if nome not in colunas_existentes:
                     conn.execute(text(f"ALTER TABLE {tabela} ADD COLUMN {nome} {definicao}"))
+
+
+def _deduplicar_inscricoes():
+    """
+    Corrige duplicatas antigas causadas por um bug já corrigido em
+    inscrever() (a busca por "inscrição já existente" excluía quem
+    estava com status "fila", então reenviar a mesma escolha criava
+    uma segunda linha pro mesmo aluno+turma em vez de atualizar a
+    que já existia).
+
+    Roda toda vez que o servidor sobe, mas só faz alguma coisa se
+    achar duplicata de verdade — em operação normal não encontra nada
+    e não mexe em nada. Mantém a linha "alocado" se existir uma entre
+    as duplicatas (pra não desalocar ninguém à toa), senão mantém a
+    mais recente. Reprocessa a alocação das turmas afetadas no final,
+    pra vagas_ocupadas ficar correto de novo.
+    """
+    from app.models import Inscricao, StatusInscricao
+    from sqlalchemy import func
+
+    db = SessionLocal()
+    try:
+        duplicados = (
+            db.query(Inscricao.aluno_id, Inscricao.turma_id, func.count(Inscricao.id))
+            .group_by(Inscricao.aluno_id, Inscricao.turma_id)
+            .having(func.count(Inscricao.id) > 1)
+            .all()
+        )
+        if not duplicados:
+            return
+
+        turmas_afetadas = set()
+        for aluno_id, turma_id, _qtd in duplicados:
+            linhas = (
+                db.query(Inscricao)
+                .filter(Inscricao.aluno_id == aluno_id, Inscricao.turma_id == turma_id)
+                .order_by(Inscricao.criado_em.desc())
+                .all()
+            )
+            manter = next((i for i in linhas if i.status == StatusInscricao.alocado), linhas[0])
+            for i in linhas:
+                if i.id != manter.id:
+                    db.delete(i)
+            turmas_afetadas.add(turma_id)
+
+        db.commit()
+        print(f"⚠ Removidas inscrições duplicadas de {len(duplicados)} par(es) aluno+turma")
+
+        from app.alocacao import realocar_turma
+        for turma_id in turmas_afetadas:
+            realocar_turma(db, turma_id)
+    finally:
+        db.close()
+
+
+def _criar_indices_unicos():
+    """
+    Trava em nível de banco: nunca mais deixa existir duas inscrições
+    do mesmo aluno na mesma turma, mesmo que um bug futuro tente criar.
+    Só roda depois de _deduplicar_inscricoes() — senão, se ainda
+    sobrasse alguma duplicata antiga, essa criação falharia.
+    """
+    from sqlalchemy import text
+    with engine.begin() as conn:
+        conn.execute(text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_inscricoes_aluno_turma "
+            "ON inscricoes (aluno_id, turma_id)"
+        ))
 
 
 def _seed_periodo():
