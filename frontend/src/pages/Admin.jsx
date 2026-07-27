@@ -678,8 +678,8 @@ export default function Admin() {
 
                 {erroPrioridade && <p className="text-xs text-red-600">{erroPrioridade}</p>}
 
-                <div className="max-h-96 overflow-y-auto rounded-xl border border-slate-200">
-                  <table className="w-full text-left text-xs">
+                <div className="max-h-96 overflow-x-auto overflow-y-auto rounded-xl border border-slate-200">
+                  <table className="w-full min-w-[700px] text-left text-xs">
                     <thead className="sticky top-0 bg-slate-50">
                       <tr className="text-slate-400">
                         <th className="w-12 px-3 py-2 font-medium">Pos.</th>
