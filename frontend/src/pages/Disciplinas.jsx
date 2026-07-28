@@ -235,13 +235,6 @@ export default function Disciplinas() {
         </div>
       </header>
 
-      {/* Prazo */}
-      <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center">
-        <span className="text-xs text-amber-700">
-          ⏰ Inscrições encerram em <strong>19/08/2026 às 23:59</strong>
-        </span>
-      </div>
-
       {/* Aviso de conflito, fixo enquanto existir */}
       {temConflito && (
         <div className="border-b border-red-200 bg-red-50 px-4 py-2 text-center">
