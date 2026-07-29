@@ -24,7 +24,7 @@ def cadastrar_aluno(
     comprovante: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
-    if db.query(Aluno).filter(Aluno.matricula == matricula).first():
+    if db.query(Aluno).filter(Aluno.matricula == matricula.strip()).first():
         raise HTTPException(400, "Matricula ja cadastrada")
     if db.query(Aluno).filter(Aluno.email == email).first():
         raise HTTPException(400, "Email ja cadastrado")
@@ -56,7 +56,7 @@ def login(
     senha: str = Form(...),
     db: Session = Depends(get_db),
 ):
-    aluno = db.query(Aluno).filter(Aluno.matricula == matricula).first()
+    aluno = db.query(Aluno).filter(Aluno.matricula == matricula.strip()).first()
     if not aluno:
         raise HTTPException(404, "Matricula nao encontrada")
     if not pwd_context.verify(senha, aluno.senha_hash):
@@ -65,7 +65,7 @@ def login(
 
 @router.get("/{matricula}", response_model=AlunoOut)
 def buscar_aluno(matricula: str, db: Session = Depends(get_db)):
-    aluno = db.query(Aluno).filter(Aluno.matricula == matricula).first()
+    aluno = db.query(Aluno).filter(Aluno.matricula == matricula.strip()).first()
     if not aluno:
         raise HTTPException(404, "Aluno nao encontrado")
     return aluno
@@ -155,7 +155,7 @@ def trocar_senha(matricula: str, payload: TrocarSenhaInput, db: Session = Depend
     Serve tanto pra trocar a senha temporária que um admin gerou quanto
     pra trocar a senha normal por vontade própria.
     """
-    aluno = db.query(Aluno).filter(Aluno.matricula == matricula).first()
+    aluno = db.query(Aluno).filter(Aluno.matricula == matricula.strip()).first()
     if not aluno:
         raise HTTPException(404, "Aluno não encontrado")
 
@@ -202,6 +202,7 @@ def editar_aluno(
             raise HTTPException(400, "Email já está em uso por outro aluno")
 
     if "matricula" in dados and dados["matricula"] is not None:
+        dados["matricula"] = dados["matricula"].strip()
         matricula_em_uso = (
             db.query(Aluno)
             .filter(Aluno.matricula == dados["matricula"], Aluno.id != aluno_id)
@@ -230,7 +231,7 @@ def reenviar_comprovante(
     precisar recriar a conta. Volta pro estado 'pendente' de novo, pra
     um admin validar (ou rejeitar de novo, se ainda estiver errado).
     """
-    aluno = db.query(Aluno).filter(Aluno.matricula == matricula).first()
+    aluno = db.query(Aluno).filter(Aluno.matricula == matricula.strip()).first()
     if not aluno:
         raise HTTPException(404, "Aluno nao encontrado")
     if not aluno.recusado:

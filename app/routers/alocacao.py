@@ -52,7 +52,7 @@ def listar_alocacao(
     """
     aluno_atual = None
     if x_aluno_matricula:
-        aluno_atual = db.query(Aluno).filter(Aluno.matricula == x_aluno_matricula).first()
+        aluno_atual = db.query(Aluno).filter(Aluno.matricula == x_aluno_matricula.strip()).first()
 
     if not aluno_atual or not aluno_atual.is_admin:
         periodo = db.query(PeriodoInscricao).filter(PeriodoInscricao.id == 1).first()

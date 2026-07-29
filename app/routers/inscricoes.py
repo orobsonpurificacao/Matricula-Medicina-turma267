@@ -10,7 +10,7 @@ router = APIRouter(prefix="/inscricoes", tags=["Inscrições"])
 
 
 def _get_aluno(matricula: str, db: Session) -> Aluno:
-    aluno = db.query(Aluno).filter(Aluno.matricula == matricula).first()
+    aluno = db.query(Aluno).filter(Aluno.matricula == matricula.strip()).first()
     if not aluno:
         raise HTTPException(404, "Aluno não encontrado")
     return aluno
@@ -137,7 +137,7 @@ def cancelar_inscricao(
 
 @router.get("/{matricula}", response_model=list[InscricaoOut])
 def minhas_inscricoes(matricula: str, db: Session = Depends(get_db)):
-    aluno = db.query(Aluno).filter(Aluno.matricula == matricula).first()
+    aluno = db.query(Aluno).filter(Aluno.matricula == matricula.strip()).first()
     if not aluno:
         raise HTTPException(404, "Aluno não encontrado")
     return (

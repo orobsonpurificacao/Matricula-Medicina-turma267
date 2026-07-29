@@ -20,7 +20,7 @@ export default function Login() {
     setLoading(true)
 
     try {
-      const res = await alunoService.login(matricula, senha)
+      const res = await alunoService.login(matricula.trim(), senha)
 
       localStorage.setItem('aluno', JSON.stringify(res.data))
 

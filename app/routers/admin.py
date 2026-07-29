@@ -21,7 +21,7 @@ def get_admin_atual(
     Sem JWT no projeto: o frontend reenvia a matrícula do aluno logado
     em todo request admin, e aqui checamos is_admin contra o banco.
     """
-    aluno = db.query(Aluno).filter(Aluno.matricula == x_aluno_matricula).first()
+    aluno = db.query(Aluno).filter(Aluno.matricula == x_aluno_matricula.strip()).first()
     if not aluno:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Matrícula não reconhecida")
     if not aluno.is_admin:
