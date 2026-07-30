@@ -77,6 +77,7 @@ export const adminService = {
   rejeitar: (id, motivo) => api.patch(`/alunos/admin/${id}/rejeitar`, { motivo }),
   editarAluno: (id, dados) => api.patch(`/alunos/admin/${id}`, dados),
   estatisticas: () => api.get("/admin/estatisticas"),
+  pendencias: () => api.get("/admin/pendencias"),
   getPeriodo: () => api.get("/admin/periodo"),
   abrirPeriodo: () => api.post("/admin/periodo/abrir"),
   fecharPeriodo: () => api.post("/admin/periodo/fechar"),

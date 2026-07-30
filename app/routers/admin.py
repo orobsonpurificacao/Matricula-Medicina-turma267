@@ -2,8 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, Header, status
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.alocacao import rodar_alocacao, realocar_turma
-from app.models import Aluno, Inscricao, StatusInscricao, PeriodoInscricao
-from app.schemas import ResultadoAlocacao, PeriodoOut, EstatisticasOut, AlunoOut, AlunoAdmin, PrioridadeUpdate, SenhaResetada
+from app.models import Aluno, Inscricao, StatusInscricao, PeriodoInscricao, Disciplina, Turma
+from app.schemas import ResultadoAlocacao, PeriodoOut, EstatisticasOut, AlunoOut, AlunoAdmin, PrioridadeUpdate, SenhaResetada, PendenciasOut, AlunoSemEscolha, InscricaoEmFila
 from passlib.context import CryptContext
 import secrets
 import string
@@ -127,6 +127,49 @@ def get_estatisticas(db: Session = Depends(get_db), admin: Aluno = Depends(get_a
         periodo_aberto=periodo.aberto if periodo else False,
         alocacao_liberada=periodo.alocacao_liberada if periodo else False,
         escalonamento_liberado=periodo.escalonamento_liberado if periodo else False,
+    )
+
+
+@router.get("/pendencias", response_model=PendenciasOut)
+def get_pendencias(db: Session = Depends(get_db), admin: Aluno = Depends(get_admin_atual)):
+    """
+    Duas listas úteis pra cobrar aluno:
+    - sem_escolha: já validado, mas nunca escolheu nenhuma turma
+    - em_fila: escolheu, mas não tem vaga (perdeu no desempate por CR/prioridade)
+    """
+    ids_com_inscricao = db.query(Inscricao.aluno_id).distinct().subquery()
+    sem_escolha = (
+        db.query(Aluno)
+        .filter(Aluno.validado == True, Aluno.id.notin_(db.query(ids_com_inscricao)))
+        .order_by(Aluno.nome)
+        .all()
+    )
+
+    linhas_fila = (
+        db.query(Aluno, Disciplina, Turma)
+        .join(Inscricao, Inscricao.aluno_id == Aluno.id)
+        .join(Turma, Turma.id == Inscricao.turma_id)
+        .join(Disciplina, Disciplina.id == Turma.disciplina_id)
+        .filter(Inscricao.status == StatusInscricao.fila)
+        .order_by(Aluno.nome, Disciplina.nome)
+        .all()
+    )
+
+    return PendenciasOut(
+        sem_escolha=[
+            AlunoSemEscolha(matricula=a.matricula, nome=a.nome, cr=a.cr)
+            for a in sem_escolha
+        ],
+        em_fila=[
+            InscricaoEmFila(
+                matricula=aluno.matricula,
+                nome=aluno.nome,
+                disciplina=disc.nome,
+                turma_numero=turma.numero,
+                turma_tipo=turma.tipo,
+            )
+            for aluno, disc, turma in linhas_fila
+        ],
     )
 
 

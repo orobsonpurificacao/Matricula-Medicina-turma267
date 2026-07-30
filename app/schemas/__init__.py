@@ -76,6 +76,26 @@ class EstatisticasOut(BaseModel):
     escalonamento_liberado: bool
 
 
+class AlunoSemEscolha(BaseModel):
+    matricula: str
+    nome: str
+    cr: float
+    model_config = {"from_attributes": True}
+
+
+class InscricaoEmFila(BaseModel):
+    matricula: str
+    nome: str
+    disciplina: str
+    turma_numero: str
+    turma_tipo: str
+
+
+class PendenciasOut(BaseModel):
+    sem_escolha: List[AlunoSemEscolha]
+    em_fila: List[InscricaoEmFila]
+
+
 class ReservaVagaOut(BaseModel):
     id: int
     referencia: str

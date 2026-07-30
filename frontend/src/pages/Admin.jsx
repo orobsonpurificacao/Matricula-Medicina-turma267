@@ -39,6 +39,8 @@ export default function Admin() {
   const [alocacaoLiberada, setAlocacaoLiberada] = useState(false)
   const [escalonamentoLiberado, setEscalonamentoLiberado] = useState(false)
   const [pendentes, setPendentes] = useState([])
+  const [pendencias, setPendencias] = useState({ sem_escolha: [], em_fila: [] })
+  const [mostrarPendencias, setMostrarPendencias] = useState(false)
   const [loading, setLoading] = useState(true)
   const [acao, setAcao] = useState('') // trava botões durante requests
   const [msg, setMsg] = useState('')
@@ -84,7 +86,7 @@ export default function Admin() {
     setLoading(true)
     setErro('')
     try {
-      const [statsRes, pendentesRes, disciplinasRes, adminsRes, prioritariosRes, escalonamentoRes, todosRes] = await Promise.all([
+      const [statsRes, pendentesRes, disciplinasRes, adminsRes, prioritariosRes, escalonamentoRes, todosRes, pendenciasRes] = await Promise.all([
         adminService.estatisticas(),
         adminService.pendentes(),
         disciplinaService.listar(),
@@ -92,6 +94,7 @@ export default function Admin() {
         adminService.prioritarios(),
         escalonamentoService.listar(),
         adminService.todos(),
+        adminService.pendencias(),
       ])
       setStats(statsRes.data)
       setPeriodoAberto(statsRes.data.periodo_aberto)
@@ -103,6 +106,7 @@ export default function Admin() {
       setPrioritarios(prioritariosRes.data)
       setEscalonamentoCompleto(escalonamentoRes.data)
       setTodosAlunos(todosRes.data)
+      setPendencias(pendenciasRes.data)
     } catch (err) {
       if (err.response?.status === 403) {
         setErro('Acesso restrito ao administrador.')
@@ -584,6 +588,85 @@ export default function Admin() {
                 </div>
                 {erroPromover && <p className="text-xs text-red-600">{erroPromover}</p>}
               </form>
+            </div>
+          )}
+        </div>
+
+        {/* Alunos pendentes: sem nenhuma escolha, ou escolheram mas nao tem vaga */}
+        <div>
+          <button
+            onClick={() => setMostrarPendencias(v => !v)}
+            className="mb-2 flex w-full items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500 hover:text-slate-700"
+          >
+            <span>Pendências de matrícula ({pendencias.sem_escolha.length + pendencias.em_fila.length})</span>
+            <span>{mostrarPendencias ? '−' : '+'}</span>
+          </button>
+
+          {mostrarPendencias && (
+            <div className="flex flex-col gap-4">
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <p className="border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs font-medium text-slate-600">
+                  Validados, mas nunca escolheram nenhuma turma ({pendencias.sem_escolha.length})
+                </p>
+                {pendencias.sem_escolha.length === 0 ? (
+                  <p className="px-4 py-3 text-xs text-slate-400">Ninguém nessa situação.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[400px] text-left text-xs">
+                      <thead>
+                        <tr className="text-slate-400">
+                          <th className="whitespace-nowrap px-4 py-2 font-medium">Matrícula</th>
+                          <th className="px-2 py-2 font-medium">Nome</th>
+                          <th className="whitespace-nowrap px-4 py-2 text-right font-medium">CR</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pendencias.sem_escolha.map(a => (
+                          <tr key={a.matricula} className="border-t border-slate-100">
+                            <td className="whitespace-nowrap px-4 py-2 text-slate-500">{a.matricula}</td>
+                            <td className="px-2 py-2 font-medium text-slate-800">{a.nome}</td>
+                            <td className="whitespace-nowrap px-4 py-2 text-right text-slate-500">{a.cr.toFixed(4)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <p className="border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs font-medium text-slate-600">
+                  Escolheram, mas não têm vaga — não alocados ({pendencias.em_fila.length})
+                </p>
+                {pendencias.em_fila.length === 0 ? (
+                  <p className="px-4 py-3 text-xs text-slate-400">Ninguém nessa situação.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[500px] text-left text-xs">
+                      <thead>
+                        <tr className="text-slate-400">
+                          <th className="whitespace-nowrap px-4 py-2 font-medium">Matrícula</th>
+                          <th className="px-2 py-2 font-medium">Nome</th>
+                          <th className="px-2 py-2 font-medium">Disciplina</th>
+                          <th className="whitespace-nowrap px-4 py-2 text-right font-medium">Turma</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pendencias.em_fila.map((i, idx) => (
+                          <tr key={`${i.matricula}-${idx}`} className="border-t border-slate-100">
+                            <td className="whitespace-nowrap px-4 py-2 text-slate-500">{i.matricula}</td>
+                            <td className="px-2 py-2 font-medium text-slate-800">{i.nome}</td>
+                            <td className="px-2 py-2 text-slate-500">{i.disciplina}</td>
+                            <td className="whitespace-nowrap px-4 py-2 text-right text-slate-500">
+                              {i.turma_numero} ({i.turma_tipo === 'P' ? 'Prática' : 'Teórica'})
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
