@@ -118,6 +118,7 @@ class TurmaOut(BaseModel):
     vagas: int
     vagas_ocupadas: int
     vagas_reservadas: int
+    turma_teorica_id: Optional[int] = None
     reservas: List[ReservaVagaOut] = []
     model_config = {"from_attributes": True}
 

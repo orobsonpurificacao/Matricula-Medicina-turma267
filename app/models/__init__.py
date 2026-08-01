@@ -74,6 +74,7 @@ class Turma(Base):
     vagas = Column(Integer, nullable=False)
     vagas_ocupadas = Column(Integer, default=0)
     vagas_reservadas = Column(Integer, default=0, nullable=False)
+    turma_teorica_id = Column(Integer, ForeignKey("turmas.id"), nullable=True)
     disciplina = relationship("Disciplina", back_populates="turmas")
     inscricoes = relationship("Inscricao", back_populates="turma")
     reservas = relationship("ReservaVaga", back_populates="turma", cascade="all, delete-orphan")

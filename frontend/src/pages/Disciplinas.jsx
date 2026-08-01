@@ -82,7 +82,13 @@ export default function Disciplinas() {
       }
       const novaEntrada = { ...atual, pratica: turmaId }
       const teoricas = teoricasDaDisc(disc)
-      if (teoricas.length === 1) {
+      const praticaEscolhida = praticasDaDisc(disc).find(t => t.id === turmaId)
+      if (praticaEscolhida?.turma_teorica_id) {
+        // Vínculo explícito definido no cadastro dessa turma (caso especial
+        // de disciplina específica) — sempre vence, mesmo com mais de uma
+        // teórica disponível; o aluno nem precisa escolher.
+        novaEntrada.teorica = praticaEscolhida.turma_teorica_id
+      } else if (teoricas.length === 1) {
         // única opção — vincula automático, sem o aluno precisar escolher
         novaEntrada.teorica = teoricas[0].id
       }
@@ -288,10 +294,11 @@ export default function Disciplinas() {
                         const hibrida = !apenasTeoricas(d)
                         const teoricasDisc = teoricasDaDisc(d)
                         const praticasDisc = praticasDaDisc(d)
-                        const precisaEscolherTeorica = hibrida && teoricasDisc.length > 1
+                        const turmaPraticaEscolhida = sel.pratica ? d.turmas.find(t => t.id === sel.pratica) : null
+                        const teoricaVinculadaForcada = !!turmaPraticaEscolhida?.turma_teorica_id
+                        const precisaEscolherTeorica = hibrida && teoricasDisc.length > 1 && !teoricaVinculadaForcada
                         const teoricaFaltando = precisaEscolherTeorica && sel.pratica && !sel.teorica
 
-                        const turmaPraticaEscolhida = sel.pratica ? d.turmas.find(t => t.id === sel.pratica) : null
                         const turmaTeoricaEscolhida = sel.teorica ? d.turmas.find(t => t.id === sel.teorica) : null
 
                         const conflitosDaEscolha = [
@@ -431,6 +438,12 @@ export default function Disciplinas() {
                                 {hibrida && teoricasDisc.length === 1 && (
                                   <p className="px-1 pt-1 text-xs text-slate-400">
                                     ℹ Teórica (Turma {teoricasDisc[0].numero} — {teoricasDisc[0].horario}) incluída automaticamente com a prática
+                                  </p>
+                                )}
+
+                                {hibrida && teoricaVinculadaForcada && turmaTeoricaEscolhida && (
+                                  <p className="px-1 pt-1 text-xs text-slate-400">
+                                    ℹ Teórica (Turma {turmaTeoricaEscolhida.numero} — {turmaTeoricaEscolhida.horario}) vinculada automaticamente a essa prática
                                   </p>
                                 )}
                               </div>

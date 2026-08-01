@@ -54,6 +54,7 @@ def _migrar_colunas_novas():
         },
         "turmas": {
             "vagas_reservadas": "INTEGER NOT NULL DEFAULT 0",
+            "turma_teorica_id": "INTEGER",
         },
         "disciplinas": {
             "pre_requisitos": "TEXT",
