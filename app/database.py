@@ -24,6 +24,7 @@ def init_db():
     Base.metadata.create_all(bind=engine)
     _migrar_colunas_novas()
     _deduplicar_inscricoes()
+    _deduplicar_inscricoes_mesma_disciplina()
     _criar_indices_unicos()
     _seed_disciplinas()
     _seed_periodo()
@@ -114,6 +115,63 @@ def _deduplicar_inscricoes():
 
         db.commit()
         print(f"⚠ Removidas inscrições duplicadas de {len(duplicados)} par(es) aluno+turma")
+
+        from app.alocacao import realocar_turma
+        for turma_id in turmas_afetadas:
+            realocar_turma(db, turma_id)
+    finally:
+        db.close()
+
+
+def _deduplicar_inscricoes_mesma_disciplina():
+    """
+    Corrige duplicatas causadas por um segundo bug (diferente do de cima):
+    o mesmo envio de inscrição continha duas turmas do mesmo tipo (ex: duas
+    práticas) da MESMA disciplina — coisa que nunca deveria acontecer, mas
+    a checagem de "já existe inscrição dessa disciplina?" só olhava o banco,
+    não o que já tinha sido processado dentro do próprio envio, então as
+    duas viravam linhas separadas em vez de uma substituir a outra.
+
+    Mesmo padrão da função acima: só mexe se achar duplicata de verdade,
+    mantém a "alocado" se tiver uma entre as duplicatas, senão a mais
+    recente, e reprocessa a alocação das turmas afetadas no final.
+    """
+    from app.models import Inscricao, StatusInscricao, Turma
+    from sqlalchemy import func
+
+    db = SessionLocal()
+    try:
+        duplicados = (
+            db.query(Inscricao.aluno_id, Turma.disciplina_id, Turma.tipo, func.count(Inscricao.id))
+            .join(Turma, Turma.id == Inscricao.turma_id)
+            .group_by(Inscricao.aluno_id, Turma.disciplina_id, Turma.tipo)
+            .having(func.count(Inscricao.id) > 1)
+            .all()
+        )
+        if not duplicados:
+            return
+
+        turmas_afetadas = set()
+        for aluno_id, disciplina_id, tipo, _qtd in duplicados:
+            linhas = (
+                db.query(Inscricao)
+                .join(Turma, Turma.id == Inscricao.turma_id)
+                .filter(
+                    Inscricao.aluno_id == aluno_id,
+                    Turma.disciplina_id == disciplina_id,
+                    Turma.tipo == tipo,
+                )
+                .order_by(Inscricao.criado_em.desc())
+                .all()
+            )
+            manter = next((i for i in linhas if i.status == StatusInscricao.alocado), linhas[0])
+            for i in linhas:
+                turmas_afetadas.add(i.turma_id)
+                if i.id != manter.id:
+                    db.delete(i)
+
+        db.commit()
+        print(f"⚠ Removidas inscrições duplicadas de {len(duplicados)} disciplina(s) repetida(s) no mesmo envio")
 
         from app.alocacao import realocar_turma
         for turma_id in turmas_afetadas:

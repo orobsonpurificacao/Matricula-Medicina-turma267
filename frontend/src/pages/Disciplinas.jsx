@@ -29,12 +29,14 @@ export default function Disciplinas() {
     ]).then(([discRes, insRes]) => {
       setDisciplinas(discRes.data)
 
-      // Pré-carrega o que o aluno já tinha escolhido antes (permite editar).
-      // Não conta inscrições em "fila" aqui — essas se resolvem só pela tela
-      // de Resultado (escolher alternativa), pra não duplicar inscrição.
+      // Pré-carrega o que o aluno já tinha escolhido antes (permite editar),
+      // incluindo quem está em "fila" — antes isso ficava escondido aqui,
+      // fazendo a tela parecer vazia mesmo com uma escolha pendente, e a
+      // pessoa escolhia de novo por engano. Como o backend agora sempre
+      // substitui a escolha anterior corretamente (não importa o status),
+      // não tem mais risco de duplicar mostrando isso aqui.
       const inicial = {}
       for (const insc of insRes.data) {
-        if (insc.status === "fila") continue
         const disc = discRes.data.find(d =>
           d.turmas?.some(t => t.id === insc.turma_id)
         )
@@ -45,7 +47,7 @@ export default function Disciplinas() {
         inicial[disc.id] = { ...(inicial[disc.id] || {}), [campo]: turma.id }
       }
       setEscolhas(inicial)
-      setInscricoesOriginais(insRes.data.filter(i => i.status !== "fila"))
+      setInscricoesOriginais(insRes.data)
       setLoading(false)
 
       const semestres = [...new Set(discRes.data.map(d => d.semestre || 0))].sort((a, b) => a - b)

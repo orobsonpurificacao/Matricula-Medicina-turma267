@@ -46,25 +46,42 @@ def inscrever(
 
     resultado = []
     turmas_afetadas = set()
+    # Rastreia o que já foi processado NESSE mesmo envio (chave: disciplina+tipo).
+    # Sem isso, se o próprio pedido mandar duas turmas do mesmo tipo pra mesma
+    # disciplina (não deveria acontecer, mas o backend não pode confiar cegamente
+    # no front), a segunda passa batido pela checagem "já existe?" — porque a
+    # primeira ainda não foi commitada no banco, só ficou pendente na sessão —
+    # e cria uma linha duplicada em vez de substituir.
+    processados_no_pedido = {}
+
     for item in inscricoes:
         turma = db.query(Turma).filter(Turma.id == item.turma_id).first()
         if not turma:
             raise HTTPException(404, f"Turma {item.turma_id} não encontrada")
 
-        existente = (
-            db.query(Inscricao)
-            .join(Turma)
-            .filter(
-                Inscricao.aluno_id == aluno.id,
-                Turma.disciplina_id == turma.disciplina_id,
-                Turma.tipo == turma.tipo,
+        chave = (turma.disciplina_id, turma.tipo)
+
+        if chave in processados_no_pedido:
+            # Mesma disciplina+tipo apareceu de novo dentro do mesmo envio —
+            # a última entrada da lista vence, atualiza a que já foi criada
+            # agora mesmo em vez de inserir outra linha.
+            existente = processados_no_pedido[chave]
+        else:
+            existente = (
+                db.query(Inscricao)
+                .join(Turma)
+                .filter(
+                    Inscricao.aluno_id == aluno.id,
+                    Turma.disciplina_id == turma.disciplina_id,
+                    Turma.tipo == turma.tipo,
+                )
+                .first()
             )
-            .first()
-        )
 
         if existente and existente.turma_id == item.turma_id:
             # Já inscrito exatamente nessa turma — não faz nada, evita duplicar.
             resultado.append(existente)
+            processados_no_pedido[chave] = existente
             continue
 
         if existente:
@@ -78,6 +95,7 @@ def inscrever(
             existente.status = StatusInscricao.pendente
             existente.criado_em = datetime.utcnow()
             resultado.append(existente)
+            processados_no_pedido[chave] = existente
         else:
             nova = Inscricao(
                 aluno_id=aluno.id,
@@ -87,6 +105,7 @@ def inscrever(
             )
             db.add(nova)
             resultado.append(nova)
+            processados_no_pedido[chave] = nova
 
         turmas_afetadas.add(item.turma_id)
 
