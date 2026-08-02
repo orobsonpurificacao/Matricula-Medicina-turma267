@@ -3,6 +3,7 @@ import Login from './pages/Login'
 import Cadastro from './pages/Cadastro'
 import Disciplinas from './pages/Disciplinas'
 import Home from './pages/Home'
+import MinhaGrade from './pages/MinhaGrade'
 import Confirmacao from './pages/Confirmacao'
 import Resultado from './pages/Resultado'
 import Escalonamento from './pages/Escalonamento'
@@ -34,6 +35,9 @@ export default function App() {
         } />
         <Route path="/home" element={
           <RotaProtegida><Home /></RotaProtegida>
+        } />
+        <Route path="/minha-grade" element={
+          <RotaProtegida><MinhaGrade /></RotaProtegida>
         } />
         <Route path="/confirmacao" element={
           <RotaProtegida><Confirmacao /></RotaProtegida>
