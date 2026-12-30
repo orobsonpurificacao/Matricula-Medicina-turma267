@@ -1,9 +1,6 @@
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
-from app.database import init_db
-from app.routers import alunos, disciplinas, inscricoes, admin, escalonamento, alocacao
-import os
+from app.database import engine, init_db
+from app.routers import alunos, disciplinas, inscricoes, admin, escalonamento, alocacao, semestre, questoes, curso
 
 app = FastAPI(
     title="Sistema de Matrícula",
@@ -11,12 +8,8 @@ app = FastAPI(
     version="1.0.0",
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # restringir em produção
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# Sem CORS de propósito: o site e a API estão no mesmo domínio (/api), e o
+# login é por cookie — nenhum outro site precisa chamar esta API.
 
 app.include_router(alunos.router)
 app.include_router(disciplinas.router)
@@ -24,14 +17,21 @@ app.include_router(inscricoes.router)
 app.include_router(admin.router)
 app.include_router(escalonamento.router)
 app.include_router(alocacao.router)
+app.include_router(semestre.router)
+app.include_router(questoes.router)
+app.include_router(curso.router)
 
-os.makedirs("uploads", exist_ok=True)
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 
 @app.on_event("startup")
 def startup():
     init_db()
+
+
+@app.on_event("shutdown")
+def shutdown():
+    # Fecha as conexões pra o SQLite gravar tudo no arquivo principal.
+    engine.dispose()
 
 
 @app.get("/", tags=["Health"])

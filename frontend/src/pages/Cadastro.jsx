@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { alunoService } from '../services/api'
+import { usePeriodo } from '../services/sessao'
 import mascoteTurma267 from '../assets/mascote-turma-267.jpeg'
 
 export default function Cadastro() {
@@ -18,6 +19,7 @@ export default function Cadastro() {
   const [loading, setLoading] = useState(false)
 
   const navigate = useNavigate()
+  const periodo = usePeriodo()
 
   function set(campo, valor) {
     setForm((formAtual) => ({
@@ -170,7 +172,7 @@ export default function Cadastro() {
           </div>
 
           <span className="flex-shrink-0 rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">
-            2026.2
+            {periodo?.semestre_letivo || '…'}
           </span>
         </div>
       </header>

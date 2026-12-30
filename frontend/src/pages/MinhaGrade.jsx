@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from "react"
 import { useNavigate } from "react-router-dom"
-import { inscricaoService, disciplinaService } from "../services/api"
+import { alunoService, inscricaoService, disciplinaService } from "../services/api"
 import GradeHoraria from "../components/GradeHoraria"
 
 const CORES = [
@@ -20,9 +20,11 @@ export default function MinhaGrade() {
   const aluno = JSON.parse(localStorage.getItem("aluno") || "{}")
   const [inscricoes, setInscricoes] = useState([])
   const [disciplinas, setDisciplinas] = useState([])
+  const [historico, setHistorico] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    alunoService.historico().then(r => setHistorico(r.data)).catch(() => {})
     Promise.all([
       inscricaoService.minhas(aluno.matricula),
       disciplinaService.listar(),
@@ -123,6 +125,22 @@ export default function MinhaGrade() {
           </p>
           <GradeHoraria itens={itensGrade} />
         </div>
+
+        {[...new Set(historico.map(h => h.semestre_letivo))].map(sem => (
+          <details key={sem} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <summary className="cursor-pointer text-sm font-semibold text-slate-700">Semestre {sem}</summary>
+            <ul className="mt-3 flex flex-col gap-3">
+              {historico.filter(h => h.semestre_letivo === sem).map(h => (
+                <li key={h.id} className="text-sm">
+                  <p className="font-medium text-slate-800">{h.disciplina}{h.tipo === "T" && " (teórica)"}</p>
+                  <p className="text-xs text-slate-500">
+                    Turma {h.turma} — {h.horario} — {STATUS_INFO[h.status]?.label || h.status}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
       </div>
     </div>
   )

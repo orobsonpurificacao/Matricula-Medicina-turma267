@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from "react"
 import { useNavigate } from "react-router-dom"
+import { sair } from "../services/sessao"
 import { inscricaoService, disciplinaService } from "../services/api"
 import GradeHoraria from "../components/GradeHoraria"
 
@@ -178,7 +179,7 @@ export default function Resultado() {
             <p className="text-xs text-slate-500">{aluno.nome} · Mat. {aluno.matricula}</p>
           </div>
           <button
-            onClick={() => { localStorage.removeItem("aluno"); navigate("/") }}
+            onClick={() => { sair().then(() => navigate("/")) }}
             className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-50"
           >
             Sair

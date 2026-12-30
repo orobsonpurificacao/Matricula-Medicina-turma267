@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { sair } from "../services/sessao"
 import { alocacaoService } from "../services/api"
 
 const STATUS_INFO = {
@@ -86,7 +87,7 @@ export default function Alocacao() {
             <p className="text-xs text-slate-500">Quem está alocado em cada turma</p>
           </div>
           <button
-            onClick={() => { localStorage.removeItem("aluno"); navigate("/") }}
+            onClick={() => { sair().then(() => navigate("/")) }}
             className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-50"
           >
             Sair

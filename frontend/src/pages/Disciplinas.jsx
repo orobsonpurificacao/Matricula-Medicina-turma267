@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react"
 import { useNavigate } from "react-router-dom"
+import { sair } from "../services/sessao"
 import { disciplinaService, inscricaoService } from "../services/api"
 import { horariosConflitam } from "../utils/grade"
 import GradeHoraria from "../components/GradeHoraria"
@@ -27,7 +28,9 @@ export default function Disciplinas() {
       disciplinaService.listar(),
       inscricaoService.minhas(aluno.matricula).catch(() => ({ data: [] })),
     ]).then(([discRes, insRes]) => {
-      setDisciplinas(discRes.data)
+      // Disciplinas sem turma neste semestre não aparecem pra escolha
+      const ofertadas = discRes.data.filter(d => d.turmas?.length)
+      setDisciplinas(ofertadas)
 
       // Pré-carrega o que o aluno já tinha escolhido antes (permite editar),
       // incluindo quem está em "fila" — antes isso ficava escondido aqui,
@@ -50,7 +53,7 @@ export default function Disciplinas() {
       setInscricoesOriginais(insRes.data)
       setLoading(false)
 
-      const semestres = [...new Set(discRes.data.map(d => d.semestre || 0))].sort((a, b) => a - b)
+      const semestres = [...new Set(ofertadas.map(d => d.semestre || 0))].sort((a, b) => a - b)
       if (semestres.length > 0) {
         setSemestresAbertos({ [semestres[0]]: true })
       }
@@ -136,9 +139,8 @@ export default function Disciplinas() {
     navigate("/confirmacao")
   }
 
-  function sair() {
-    localStorage.removeItem("aluno")
-    navigate("/")
+  function handleSair() {
+    sair().then(() => navigate("/"))
   }
 
   const total = Object.keys(escolhas).length
@@ -235,7 +237,7 @@ export default function Disciplinas() {
             CR {aluno.cr}
           </div>
           <button
-            onClick={sair}
+            onClick={handleSair}
             className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-50"
           >
             Sair

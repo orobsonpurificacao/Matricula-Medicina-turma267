@@ -13,10 +13,13 @@ env/
 
 # Banco de dados local
 *.db
+*.db-*
 *.sqlite3
 
 # Uploads (comprovantes dos alunos — não versionar)
 uploads/
+conteudo/
+backups/
 
 # Variáveis de ambiente
 .env

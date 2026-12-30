@@ -19,6 +19,9 @@ O processo de escolha de turmas práticas na UFBA envolve disputa por vagas limi
 - Escalonamento por CR com tratamento de empate por data de inscrição
 - Período de inscrição controlado pelo admin (abertura/fechamento)
 - Painel administrativo para validação de comprovantes e execução do escalonamento
+- Login por sessão (cookie httpOnly)
+- Virada de semestre com backup, histórico e importação de turmas por CSV
+- Banco de questões e curso de dados públicos (acesso restrito por `CONTEUDO_MATRICULAS`)
 - Segunda rodada de escalonamento para alunos em fila escolherem turma alternativa
 
 ---
@@ -28,7 +31,7 @@ O processo de escolha de turmas práticas na UFBA envolve disputa por vagas limi
 | Camada | Tecnologia |
 |---|---|
 | Backend | Python 3.12 + FastAPI |
-| Banco de dados | PostgreSQL (produção) / SQLite (desenvolvimento) |
+| Banco de dados | SQLite |
 | ORM | SQLAlchemy 2.0 |
 | Validação | Pydantic v2 |
 | Frontend | React + Tailwind CSS |
@@ -64,11 +67,16 @@ docker-compose up --build
 
 # Ou rodar direto com Python
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+COOKIE_SECURE=0 uvicorn app.main:app --reload
+
+# Testes
+pip install pytest httpx && python -m pytest tests
 ```
 
 API disponível em `http://localhost:8000`
 Documentação automática em `http://localhost:8000/docs`
+
+Para publicar na VPS, siga o [PUBLICAR.md](PUBLICAR.md).
 
 ---
 

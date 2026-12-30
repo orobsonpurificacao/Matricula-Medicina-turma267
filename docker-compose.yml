@@ -4,7 +4,12 @@ services:
     container_name: matricula267-api
     ports:
       - "127.0.0.1:8267:8000"
+    environment:
+      # Matrícula(s) que acessam o banco de questões e o curso. Defina no .env
+      CONTEUDO_MATRICULAS: ${CONTEUDO_MATRICULAS:-}
     volumes:
       - ./matricula.db:/app/matricula.db
       - ./uploads:/app/uploads
+      - ./conteudo:/app/conteudo
+      - ./backups:/app/backups
     restart: unless-stopped

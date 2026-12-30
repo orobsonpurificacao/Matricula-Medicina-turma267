@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { sair } from "../services/sessao"
 import { alunoService } from "../services/api"
 
 export default function ReenviarComprovante() {
@@ -29,9 +30,8 @@ export default function ReenviarComprovante() {
     }
   }
 
-  function sair() {
-    localStorage.removeItem("aluno")
-    navigate("/")
+  function handleSair() {
+    sair().then(() => navigate("/"))
   }
 
   return (
@@ -40,7 +40,7 @@ export default function ReenviarComprovante() {
         <div className="mx-auto flex max-w-sm items-center gap-3 px-4 py-3">
           <p className="flex-1 text-center text-sm font-semibold text-slate-800">Reenviar histórico</p>
           <button
-            onClick={sair}
+            onClick={handleSair}
             className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-50"
           >
             Sair
@@ -57,7 +57,7 @@ export default function ReenviarComprovante() {
               Um representante vai validar de novo — volta mais tarde pra conferir.
             </p>
             <button
-              onClick={sair}
+              onClick={handleSair}
               className="mt-1 rounded-xl bg-orange-500 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-orange-600"
             >
               Sair

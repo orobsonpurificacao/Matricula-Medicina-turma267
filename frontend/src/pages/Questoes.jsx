@@ -1,0 +1,351 @@
+import { useCallback, useEffect, useState } from "react"
+import { mensagemErro, questaoService, urlArquivo } from "../services/api"
+import Alternativas, { EditorAlternativas } from "../components/Alternativas"
+import ImportarCsv from "../components/ImportarCsv"
+import { Aviso, Botao, Campo, Cartao, Etiqueta, Pagina } from "../components/ui"
+
+const DIFICULDADES = { facil: "Fácil", media: "Média", dificil: "Difícil" }
+const DIREITOS = {
+  verificar: "A verificar",
+  autoral: "Escrita por mim",
+  autorizada: "Uso autorizado",
+  publica: "Domínio público ou licença livre",
+}
+const VAZIA = {
+  area: "", tema: "", dificuldade: "media", enunciado: "", alternativas: ["", "", "", "", ""], correta: 0,
+  explicacao: "", fonte: "", ano: "", direitos: "verificar", imagem_id: null, publicada: false,
+}
+const MODELO = `area;tema;dificuldade;enunciado;a;b;c;d;e;correta;explicacao;fonte;ano;direitos
+Histologia;Ovário;media;Texto da pergunta;Opção A;Opção B;Opção C;Opção D;;B;Por que B é a correta;Nome da prova;2026;autoral
+`
+
+function Filtros({ filtros, valor, aoMudar }) {
+  const temas = filtros[valor.area] || []
+  return (
+    <div className="grid gap-3 sm:grid-cols-3">
+      <Campo as="select" rotulo="Área" value={valor.area} onChange={(e) => aoMudar({ ...valor, area: e.target.value, tema: "" })}>
+        <option value="">Todas</option>
+        {Object.keys(filtros).map((a) => <option key={a}>{a}</option>)}
+      </Campo>
+      <Campo as="select" rotulo="Tema" value={valor.tema} disabled={!temas.length} onChange={(e) => aoMudar({ ...valor, tema: e.target.value })}>
+        <option value="">Todos</option>
+        {temas.map((t) => <option key={t}>{t}</option>)}
+      </Campo>
+      <Campo as="select" rotulo="Dificuldade" value={valor.dificuldade} onChange={(e) => aoMudar({ ...valor, dificuldade: e.target.value })}>
+        <option value="">Todas</option>
+        {Object.entries(DIFICULDADES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+      </Campo>
+    </div>
+  )
+}
+
+function Treino({ filtros }) {
+  const [filtro, setFiltro] = useState({ area: "", tema: "", dificuldade: "" })
+  const [quantidade, setQuantidade] = useState(10)
+  const [lista, setLista] = useState(null)
+  const [i, setI] = useState(0)
+  const [escolhida, setEscolhida] = useState(null)
+  const [retorno, setRetorno] = useState(null)
+  const [acertos, setAcertos] = useState(0)
+  const [desempenho, setDesempenho] = useState([])
+  const [erro, setErro] = useState("")
+  const [ocupado, setOcupado] = useState(false)
+
+  const carregarDesempenho = () => questaoService.desempenho().then((r) => setDesempenho(r.data)).catch(() => {})
+  useEffect(() => { carregarDesempenho() }, [])
+
+  async function comecar() {
+    setErro("")
+    try {
+      const { data } = await questaoService.treino({ ...filtro, quantidade })
+      if (!data.length) return setErro("Nenhuma questão publicada com esses filtros.")
+      setLista(data)
+      setI(0)
+      setAcertos(0)
+      setEscolhida(null)
+      setRetorno(null)
+    } catch (err) {
+      setErro(mensagemErro(err))
+    }
+  }
+
+  async function responder() {
+    setOcupado(true)
+    setErro("")
+    try {
+      const { data } = await questaoService.responder(lista[i].id, escolhida)
+      setRetorno(data)
+      if (data.acertou) setAcertos((a) => a + 1)
+    } catch (err) {
+      setErro(mensagemErro(err))
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  function avancar() {
+    if (i + 1 === lista.length) carregarDesempenho()
+    setI(i + 1)
+    setEscolhida(null)
+    setRetorno(null)
+    window.scrollTo(0, 0)
+  }
+
+  if (lista && i < lista.length) {
+    const q = lista[i]
+    return (
+      <Cartao>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-auto text-sm font-semibold text-slate-600">Questão {i + 1} de {lista.length}</span>
+          <Etiqueta destaque>{q.area}</Etiqueta>
+          {q.tema && <Etiqueta>{q.tema}</Etiqueta>}
+          <Etiqueta>{DIFICULDADES[q.dificuldade]}</Etiqueta>
+        </div>
+        <p className="mt-4 whitespace-pre-line leading-7 text-slate-900">{q.enunciado}</p>
+        {q.imagem_id && <img src={urlArquivo(q.imagem_id)} alt="Imagem da questão" className="mt-4 max-h-[28rem] rounded-xl" />}
+        <Alternativas opcoes={q.alternativas} escolhida={escolhida} gabarito={retorno?.correta} aoEscolher={setEscolhida} />
+        {retorno && (
+          <div className="mt-4">
+            <Aviso tipo={retorno.acertou ? "ok" : "erro"}>
+              <p className="font-semibold">{retorno.acertou ? "Você acertou." : `Resposta correta: ${"ABCDE"[retorno.correta]}.`}</p>
+              {retorno.explicacao && <p className="mt-1 whitespace-pre-line leading-6">{retorno.explicacao}</p>}
+            </Aviso>
+          </div>
+        )}
+        {(q.fonte || q.ano) && <p className="mt-3 text-xs text-slate-500">Fonte: {[q.fonte, q.ano].filter(Boolean).join(", ")}</p>}
+        <div className="mt-4"><Aviso tipo="erro">{erro}</Aviso></div>
+        <div className="mt-4 flex justify-between gap-2">
+          <Botao tipo="secundario" onClick={() => { setLista(null); carregarDesempenho() }}>Encerrar</Botao>
+          {retorno
+            ? <Botao onClick={avancar}>{i + 1 === lista.length ? "Ver resultado" : "Próxima"}</Botao>
+            : <Botao onClick={responder} disabled={escolhida === null || ocupado}>Responder</Botao>}
+        </div>
+      </Cartao>
+    )
+  }
+
+  return (
+    <>
+      {lista && (
+        <Cartao titulo={`Você acertou ${acertos} de ${lista.length}`}>
+          <p className="text-sm text-slate-600">Aproveitamento de {Math.round((100 * acertos) / lista.length)}%.</p>
+        </Cartao>
+      )}
+      <Cartao titulo="Montar um treino">
+        <div className="flex flex-col gap-4">
+          <Filtros filtros={filtros} valor={filtro} aoMudar={setFiltro} />
+          <Campo as="select" rotulo="Quantidade" value={quantidade} onChange={(e) => setQuantidade(Number(e.target.value))}>
+            {[5, 10, 20, 50].map((n) => <option key={n} value={n}>{n} questões</option>)}
+          </Campo>
+          <Aviso tipo="info">{erro}</Aviso>
+          <Botao onClick={comecar} className="self-start">Começar</Botao>
+        </div>
+      </Cartao>
+      {desempenho.length > 0 && (
+        <Cartao titulo="Seu desempenho por área">
+          <ul className="flex flex-col gap-3 text-sm">
+            {desempenho.map((d) => {
+              const pct = Math.round((100 * d.acertos) / d.respondidas)
+              return (
+                <li key={d.area}>
+                  <div className="flex justify-between"><span>{d.area}</span><span>{d.acertos} de {d.respondidas} ({pct}%)</span></div>
+                  <div className="mt-1 h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-orange-500" style={{ width: `${pct}%` }} /></div>
+                </li>
+              )
+            })}
+          </ul>
+        </Cartao>
+      )}
+    </>
+  )
+}
+
+function Formulario({ inicial, filtros, aoSalvar, aoCancelar }) {
+  const [q, setQ] = useState(inicial)
+  const [erro, setErro] = useState("")
+  const [ocupado, setOcupado] = useState(false)
+  const campo = (nome) => ({ value: q[nome] ?? "", onChange: (e) => setQ((a) => ({ ...a, [nome]: e.target.value })) })
+
+  async function enviarImagem(e) {
+    const arquivo = e.target.files[0]
+    if (!arquivo) return
+    setErro("")
+    setOcupado(true)
+    try {
+      const { data } = await questaoService.enviarImagem(arquivo)
+      setQ((a) => ({ ...a, imagem_id: data.id }))
+    } catch (err) {
+      setErro(mensagemErro(err))
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  async function salvar(e) {
+    e.preventDefault()
+    setErro("")
+    // Alternativas vazias no fim são descartadas; no meio, a API avisa.
+    const alternativas = [...q.alternativas]
+    while (alternativas.length > 2 && !alternativas.at(-1).trim()) alternativas.pop()
+    if (q.correta >= alternativas.length) return setErro("A alternativa marcada como correta está vazia.")
+    setOcupado(true)
+    try {
+      await questaoService.salvar({ ...q, alternativas, ano: q.ano ? Number(q.ano) : null })
+      aoSalvar()
+    } catch (err) {
+      setErro(mensagemErro(err))
+      setOcupado(false)
+    }
+  }
+
+  return (
+    <Cartao titulo={q.id ? "Editar questão" : "Nova questão"}>
+      <form onSubmit={salvar} className="flex flex-col gap-4">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Campo rotulo="Área" required maxLength={100} list="areas" placeholder="Ex.: Histologia" {...campo("area")} />
+          <Campo rotulo="Tema" maxLength={150} list="temas" placeholder="Ex.: Ovário" {...campo("tema")} />
+          <Campo as="select" rotulo="Dificuldade" {...campo("dificuldade")}>
+            {Object.entries(DIFICULDADES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Campo>
+          <datalist id="areas">{Object.keys(filtros).map((a) => <option key={a} value={a} />)}</datalist>
+          <datalist id="temas">{(filtros[q.area] || []).map((t) => <option key={t} value={t} />)}</datalist>
+        </div>
+        <Campo as="textarea" rotulo="Enunciado" required rows={5} {...campo("enunciado")} />
+        {q.imagem_id ? (
+          <div>
+            <img src={urlArquivo(q.imagem_id)} alt="Imagem da questão" className="max-h-64 rounded-xl" />
+            <button type="button" onClick={() => setQ((a) => ({ ...a, imagem_id: null }))} className="mt-2 text-sm font-semibold text-red-700 underline">Remover imagem</button>
+          </div>
+        ) : (
+          <Campo rotulo="Imagem (opcional)" ajuda="JPG ou PNG, até 5 MB" type="file" accept=".png,.jpg,.jpeg" onChange={enviarImagem} />
+        )}
+        <EditorAlternativas nome="correta" alternativas={q.alternativas} correta={q.correta}
+          aoMudar={(alternativas, correta) => setQ((a) => ({ ...a, alternativas, correta }))} />
+        <Campo as="textarea" rotulo="Comentário do gabarito" rows={4} {...campo("explicacao")} />
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Campo rotulo="Fonte" maxLength={255} placeholder="Prova ou livro" {...campo("fonte")} />
+          <Campo rotulo="Ano" type="number" min={1900} max={2100} {...campo("ano")} />
+          <Campo as="select" rotulo="Direito de uso" {...campo("direitos")}>
+            {Object.entries(DIREITOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Campo>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+          <input type="checkbox" checked={q.publicada} onChange={(e) => setQ((a) => ({ ...a, publicada: e.target.checked }))} className="h-5 w-5 accent-orange-500" />
+          Publicada (entra nos treinos)
+        </label>
+        <Aviso tipo="erro">{erro}</Aviso>
+        <div className="flex gap-2">
+          <Botao type="submit" disabled={ocupado}>Salvar questão</Botao>
+          <Botao tipo="secundario" onClick={aoCancelar}>Cancelar</Botao>
+        </div>
+      </form>
+    </Cartao>
+  )
+}
+
+function Cadastro({ filtros, recarregarFiltros }) {
+  const [filtro, setFiltro] = useState({ area: "", tema: "", dificuldade: "", busca: "", direitos: "" })
+  const [pagina, setPagina] = useState(1)
+  const [dados, setDados] = useState(null)
+  const [editando, setEditando] = useState(null)
+  const [erro, setErro] = useState("")
+
+  const carregar = useCallback(() => {
+    questaoService.listar({ ...filtro, pagina }).then((r) => setDados(r.data)).catch((e) => setErro(mensagemErro(e)))
+  }, [filtro, pagina])
+  useEffect(() => { carregar() }, [carregar])
+
+  const mudarFiltro = (f) => { setFiltro(f); setPagina(1) }
+  const atualizar = () => { setEditando(null); carregar(); recarregarFiltros() }
+
+  async function executar(acao) {
+    setErro("")
+    try {
+      await acao()
+      atualizar()
+    } catch (err) {
+      setErro(mensagemErro(err))
+    }
+  }
+
+  if (editando) {
+    return <Formulario inicial={editando} filtros={filtros} aoSalvar={atualizar} aoCancelar={() => setEditando(null)} />
+  }
+  const paginas = dados ? Math.max(1, Math.ceil(dados.total / dados.por_pagina)) : 1
+  return (
+    <>
+      <Cartao>
+        <div className="flex flex-col gap-3">
+          <Filtros filtros={filtros} valor={filtro} aoMudar={mudarFiltro} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Campo rotulo="Buscar no enunciado" type="search" value={filtro.busca} onChange={(e) => mudarFiltro({ ...filtro, busca: e.target.value })} />
+            <Campo as="select" rotulo="Direito de uso" value={filtro.direitos} onChange={(e) => mudarFiltro({ ...filtro, direitos: e.target.value })}>
+              <option value="">Todos</option>
+              {Object.entries(DIREITOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </Campo>
+          </div>
+        </div>
+      </Cartao>
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-slate-600">{dados ? `${dados.total} questão(ões)` : "Carregando..."}</p>
+        <Botao onClick={() => setEditando(VAZIA)}>Nova questão</Botao>
+      </div>
+      <Aviso tipo="erro">{erro}</Aviso>
+      {dados?.itens.map((q) => (
+        <article key={q.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap gap-2">
+            <Etiqueta destaque={q.publicada}>{q.publicada ? "Publicada" : "Rascunho"}</Etiqueta>
+            <Etiqueta>{q.area}{q.tema && ` · ${q.tema}`}</Etiqueta>
+            {q.direitos === "verificar" && <Etiqueta>Direito de uso a verificar</Etiqueta>}
+          </div>
+          <p className="mt-2 line-clamp-3 text-sm leading-6">{q.enunciado}</p>
+          <div className="mt-3 flex gap-4 text-sm font-semibold">
+            <button onClick={() => setEditando(q)} className="text-orange-700 underline">Editar</button>
+            <button onClick={() => executar(() => questaoService.salvar({ ...q, publicada: !q.publicada }))} className="text-slate-600 underline">
+              {q.publicada ? "Despublicar" : "Publicar"}
+            </button>
+            <button onClick={() => confirm("Excluir esta questão e as respostas dela? Não dá para desfazer.") && executar(() => questaoService.excluir(q.id))}
+              className="ml-auto text-red-700 underline">Excluir</button>
+          </div>
+        </article>
+      ))}
+      {paginas > 1 && (
+        <div className="flex items-center justify-center gap-4 text-sm">
+          <Botao tipo="secundario" disabled={pagina === 1} onClick={() => setPagina(pagina - 1)}>Anterior</Botao>
+          {pagina} de {paginas}
+          <Botao tipo="secundario" disabled={pagina >= paginas} onClick={() => setPagina(pagina + 1)}>Seguinte</Botao>
+        </div>
+      )}
+    </>
+  )
+}
+
+export default function Questoes() {
+  const [aba, setAba] = useState("treinar")
+  const [filtros, setFiltros] = useState({})
+  const carregarFiltros = useCallback(() => {
+    questaoService.filtros().then((r) => setFiltros(r.data)).catch(() => {})
+  }, [])
+  useEffect(() => { carregarFiltros() }, [carregarFiltros])
+
+  return (
+    <Pagina titulo="Banco de questões">
+      <nav className="flex gap-1 rounded-xl bg-slate-200 p-1">
+        {[["treinar", "Treinar"], ["cadastro", "Cadastro"], ["importar", "Importar"]].map(([k, nome]) => (
+          <button key={k} onClick={() => setAba(k)} aria-current={aba === k ? "page" : undefined}
+            className={`flex-1 rounded-lg py-2 text-sm font-semibold ${aba === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}>
+            {nome}
+          </button>
+        ))}
+      </nav>
+      {aba === "treinar" && <Treino filtros={filtros} />}
+      {aba === "cadastro" && <Cadastro filtros={filtros} recarregarFiltros={carregarFiltros} />}
+      {aba === "importar" && (
+        <Cartao titulo="Importar questões" descricao="Uma linha por questão. Elas entram como rascunho, para você revisar antes de publicar.">
+          <ImportarCsv modelo={MODELO} nomeModelo="modelo-questoes.csv" enviar={questaoService.importar} aoGravar={carregarFiltros}
+            resumo={(r) => `${r.questoes} questão(ões).`} />
+        </Cartao>
+      )}
+    </Pagina>
+  )
+}

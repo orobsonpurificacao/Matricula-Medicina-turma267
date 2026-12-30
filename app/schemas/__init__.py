@@ -14,6 +14,8 @@ class AlunoOut(BaseModel):
     recusado: bool
     motivo_recusa: Optional[str] = None
     is_admin: bool
+    precisa_atualizar: bool = False
+    pode_conteudo: bool = False
     criado_em: datetime
     model_config = {"from_attributes": True}
 
@@ -60,6 +62,10 @@ class PeriodoOut(BaseModel):
     aberto: bool
     alocacao_liberada: bool
     escalonamento_liberado: bool
+    semestre_letivo: str
+    aviso_titulo: Optional[str] = None
+    aviso_texto: Optional[str] = None
+    prazo_inscricao: Optional[str] = None
     model_config = {"from_attributes": True}
 
 

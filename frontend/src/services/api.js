@@ -4,16 +4,27 @@ const api = axios.create({
   baseURL: "/api",
 })
 
-// Injeta a matrícula do aluno logado em toda request — usado pelo backend
-// pra checar is_admin nas rotas /admin. Sistema não usa JWT.
-api.interceptors.request.use((config) => {
-  const raw = localStorage.getItem("aluno")
-  if (raw) {
-    const aluno = JSON.parse(raw)
-    config.headers["X-Aluno-Matricula"] = aluno.matricula
-  }
-  return config
-})
+// O login fica num cookie httpOnly que o navegador manda sozinho. O objeto
+// "aluno" no localStorage serve só pra exibir nome e CR — não dá acesso a nada.
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    const detalhe = err.response?.data?.detail
+    if (err.response?.status === 401 && String(detalhe).startsWith("Sessão expirada")) {
+      localStorage.removeItem("aluno")
+      if (window.location.pathname !== "/") window.location.assign("/")
+    }
+    return Promise.reject(err)
+  },
+)
+
+// Mensagem legível a partir do erro da API (inclusive os de validação, que vêm em lista)
+export function mensagemErro(err, padrao = "Algo deu errado. Tente novamente.") {
+  const d = err.response?.data?.detail
+  if (typeof d === "string") return d
+  if (Array.isArray(d) && d[0]?.msg) return d[0].msg.replace(/^Value error, /, "")
+  return padrao
+}
 
 export const alunoService = {
   cadastrar: (formData) => api.post("/alunos/", formData, {
@@ -25,6 +36,15 @@ export const alunoService = {
     form.append("matricula", matricula)
     form.append("senha", senha)
     return api.post("/alunos/login", form)
+  },
+  eu: () => api.get("/alunos/eu"),
+  logout: () => api.post("/alunos/logout"),
+  historico: () => api.get("/alunos/eu/historico"),
+  atualizarCR: (cr, arquivo) => {
+    const form = new FormData()
+    form.append("cr", cr)
+    form.append("comprovante", arquivo)
+    return api.post("/alunos/atualizar-cr", form)
   },
   trocarSenha: (matricula, senhaAtual, senhaNova) =>
     api.post(`/alunos/${matricula}/trocar-senha`, { senha_atual: senhaAtual, senha_nova: senhaNova }),
@@ -92,5 +112,47 @@ export const adminService = {
   definirPrioridade: (id, ativar, motivo, ordem) => api.post(`/admin/prioridade/${id}`, { ativar, motivo, ordem }),
   resetarSenha: (id) => api.post(`/admin/resetar-senha/${id}`),
 }
+
+export const semestreService = {
+  resumo: () => api.get("/admin/semestre"),
+  salvarTextos: (dados) => api.patch("/admin/semestre/textos", dados),
+  virar: (novo_semestre, confirmacao) => api.post("/admin/semestre/virar", { novo_semestre, confirmacao }),
+  importarTurmas: (csv, gravar) => api.post("/admin/semestre/importar-turmas", { csv, gravar }),
+}
+
+export const questaoService = {
+  listar: (params) => api.get("/questoes", { params }),
+  filtros: () => api.get("/questoes/filtros"),
+  desempenho: () => api.get("/questoes/desempenho"),
+  treino: (params) => api.get("/questoes/treino", { params }),
+  salvar: (q) => (q.id ? api.put(`/questoes/${q.id}`, q) : api.post("/questoes", q)),
+  excluir: (id) => api.delete(`/questoes/${id}`),
+  responder: (id, escolhida) => api.post(`/questoes/${id}/responder`, { escolhida }),
+  importar: (csv, gravar) => api.post("/questoes/importar", { csv, gravar }),
+  enviarImagem: (arquivo) => {
+    const form = new FormData()
+    form.append("imagem", arquivo)
+    return api.post("/questoes/imagem", form)
+  },
+}
+
+export const cursoService = {
+  sumario: () => api.get("/curso"),
+  roteiroInicial: () => api.post("/curso/roteiro-inicial"),
+  salvarModulo: (m) => (m.id ? api.put(`/curso/modulos/${m.id}`, m) : api.post("/curso/modulos", m)),
+  excluirModulo: (id) => api.delete(`/curso/modulos/${id}`),
+  aula: (id) => api.get(`/curso/aulas/${id}`),
+  salvarAula: (a) => (a.id ? api.put(`/curso/aulas/${a.id}`, a) : api.post("/curso/aulas", a)),
+  excluirAula: (id) => api.delete(`/curso/aulas/${id}`),
+  concluir: (id, sim) => (sim ? api.put : api.delete)(`/curso/aulas/${id}/concluida`),
+  anexar: (id, arquivo) => {
+    const form = new FormData()
+    form.append("arquivo", arquivo)
+    return api.post(`/curso/aulas/${id}/arquivos`, form)
+  },
+  removerAnexo: (id, arquivoId) => api.delete(`/curso/aulas/${id}/arquivos/${arquivoId}`),
+}
+
+export const urlArquivo = (id) => `/api/conteudo/arquivos/${id}`
 
 export default api

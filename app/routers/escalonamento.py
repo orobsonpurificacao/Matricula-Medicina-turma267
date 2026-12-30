@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, Header
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from typing import List, Optional
+from app.auth import get_aluno_atual
 from app.database import get_db
 from app.models import Aluno, PeriodoInscricao
 from app.ranking import ordem_geral
@@ -20,7 +21,7 @@ class AlunoEscalonado(BaseModel):
 @router.get("/lista", response_model=List[AlunoEscalonado])
 def listar_escalonamento(
     db: Session = Depends(get_db),
-    x_aluno_matricula: Optional[str] = Header(None, alias="X-Aluno-Matricula"),
+    aluno_atual: Aluno = Depends(get_aluno_atual),
 ):
     """
     Escalonamento: uma classificação geral de TODOS os alunos, na mesma
@@ -36,11 +37,7 @@ def listar_escalonamento(
     decisão explícita de transparência do processo, igual a listas de
     cota em concursos públicos, que ficam abertas pra fiscalização.
     """
-    aluno_atual = None
-    if x_aluno_matricula:
-        aluno_atual = db.query(Aluno).filter(Aluno.matricula == x_aluno_matricula.strip()).first()
-
-    if not aluno_atual or not aluno_atual.is_admin:
+    if not aluno_atual.is_admin:
         periodo = db.query(PeriodoInscricao).filter(PeriodoInscricao.id == 1).first()
         if not periodo or not periodo.escalonamento_liberado:
             raise HTTPException(403, "Escalonamento em processamento.")

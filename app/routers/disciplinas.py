@@ -6,7 +6,7 @@ from app.schemas import (
     DisciplinaCreate, DisciplinaOut, DisciplinaUpdate,
     TurmaCreate, TurmaOut, TurmaUpdate, ReservaVagaOut, ReservaVagaCreate,
 )
-from app.routers.admin import get_admin_atual
+from app.auth import get_admin_atual
 from app.alocacao import realocar_turma
 
 router = APIRouter(prefix="/disciplinas", tags=["Disciplinas"])

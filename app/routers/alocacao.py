@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, Header
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import List
+from app.auth import get_aluno_atual
 from app.database import get_db
 from app.models import Aluno, Disciplina, Turma, Inscricao, PeriodoInscricao, StatusInscricao
 from app.ranking import mapa_posicoes
@@ -41,7 +42,7 @@ class DisciplinaAlocacao(BaseModel):
 @router.get("/lista", response_model=List[DisciplinaAlocacao])
 def listar_alocacao(
     db: Session = Depends(get_db),
-    x_aluno_matricula: Optional[str] = Header(None, alias="X-Aluno-Matricula"),
+    aluno_atual: Aluno = Depends(get_aluno_atual),
 ):
     """
     Mostra quem está alocado (ou em fila) em cada turma, agrupado por
@@ -50,11 +51,7 @@ def listar_alocacao(
     que um admin libera explicitamente (ver /admin/alocacao/liberar) —
     admin sempre vê, mesmo sem liberar, pra poder conferir antes.
     """
-    aluno_atual = None
-    if x_aluno_matricula:
-        aluno_atual = db.query(Aluno).filter(Aluno.matricula == x_aluno_matricula.strip()).first()
-
-    if not aluno_atual or not aluno_atual.is_admin:
+    if not aluno_atual.is_admin:
         periodo = db.query(PeriodoInscricao).filter(PeriodoInscricao.id == 1).first()
         if not periodo or not periodo.alocacao_liberada:
             raise HTTPException(403, "Alocação em processamento. Aguarde liberação.")

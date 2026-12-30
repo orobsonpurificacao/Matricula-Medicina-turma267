@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, Header, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from app.auth import encerrar_sessoes, get_admin_atual
 from app.database import get_db
 from app.alocacao import rodar_alocacao, realocar_turma
 from app.models import Aluno, Inscricao, StatusInscricao, PeriodoInscricao, Disciplina, Turma
@@ -11,22 +12,6 @@ import string
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
-
-
-def get_admin_atual(
-    x_aluno_matricula: str = Header(..., alias="X-Aluno-Matricula"),
-    db: Session = Depends(get_db),
-) -> Aluno:
-    """
-    Sem JWT no projeto: o frontend reenvia a matrícula do aluno logado
-    em todo request admin, e aqui checamos is_admin contra o banco.
-    """
-    aluno = db.query(Aluno).filter(Aluno.matricula == x_aluno_matricula.strip()).first()
-    if not aluno:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Matrícula não reconhecida")
-    if not aluno.is_admin:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Acesso restrito ao administrador")
-    return aluno
 
 
 @router.post("/alocar", response_model=ResultadoAlocacao)
@@ -111,7 +96,8 @@ def get_estatisticas(db: Session = Depends(get_db), admin: Aluno = Depends(get_a
     return EstatisticasOut(
         total_alunos=db.query(Aluno).count(),
         comprovantes_pendentes=db.query(Aluno).filter(
-            Aluno.validado == False, Aluno.recusado == False
+            Aluno.validado == False, Aluno.recusado == False,
+            Aluno.precisa_atualizar == False,
         ).count(),
         comprovantes_validados=db.query(Aluno).filter(Aluno.validado == True).count(),
         comprovantes_recusados=db.query(Aluno).filter(Aluno.recusado == True).count(),
@@ -297,10 +283,14 @@ def resetar_senha(
     if not aluno:
         raise HTTPException(404, "Aluno não encontrado")
 
+    if aluno.pode_conteudo and aluno.id != admin.id:
+        raise HTTPException(403, "A senha dessa conta só pode ser trocada por ela mesma")
+
     alfabeto = string.ascii_uppercase + string.ascii_lowercase + string.digits
     senha_temporaria = "".join(secrets.choice(alfabeto) for _ in range(8))
 
     aluno.senha_hash = pwd_context.hash(senha_temporaria)
+    encerrar_sessoes(db, aluno.id)
     db.commit()
 
     return SenhaResetada(

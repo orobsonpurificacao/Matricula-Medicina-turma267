@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { alunoService, inscricaoService } from '../services/api'
+import { adminService, alunoService, inscricaoService } from '../services/api'
+import { usePeriodo } from '../services/sessao'
 import mascoteTurma267 from '../assets/mascote-turma-267.jpeg'
 
 const GITHUB_URL = 'https://github.com/orobsonpurificacao'
@@ -13,6 +14,8 @@ export default function Login() {
   const [loading, setLoading] = useState(false)
 
   const navigate = useNavigate()
+  const periodo = usePeriodo()
+  const semestre = periodo?.semestre_letivo
 
   async function handleLogin(e) {
     e.preventDefault()
@@ -29,11 +32,19 @@ export default function Login() {
         return
       }
 
+      if (res.data.precisa_atualizar) {
+        navigate('/atualizar-cr')
+        return
+      }
+
       // 2º acesso (já tem alguma inscrição feita) cai na Home; quem nunca
       // escolheu nada ainda vai direto pra tela de escolha de disciplinas.
       try {
-        const inscricoes = await inscricaoService.minhas(res.data.matricula)
-        navigate(inscricoes.data.length > 0 ? '/home' : '/disciplinas')
+        const [inscricoes, p] = await Promise.all([
+          inscricaoService.minhas(res.data.matricula),
+          adminService.getPeriodo(),
+        ])
+        navigate(inscricoes.data.length > 0 || !p.data.aberto ? '/home' : '/disciplinas')
       } catch {
         navigate('/disciplinas')
       }
@@ -118,7 +129,7 @@ export default function Login() {
           </div>
 
           <span className="flex-shrink-0 rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">
-            2026.2
+            {semestre || '…'}
           </span>
         </div>
       </header>
@@ -129,7 +140,7 @@ export default function Login() {
         <section className="flex flex-col items-center text-center lg:items-start lg:text-left">
           <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-4 py-2 text-xs font-semibold text-orange-700">
             <span className="h-2 w-2 rounded-full bg-orange-500" />
-            2026.2
+            {semestre || '…'}
           </div>
 
           {/* Mascote exibido no celular */}
@@ -153,7 +164,7 @@ export default function Login() {
 
           <p className="mt-5 max-w-xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
             Consulte as turmas disponíveis, monte sua grade e organize
-            seu semestre 2026.2 na Turma 267.
+            seu semestre{semestre ? ` ${semestre}` : ''} na Turma 267.
           </p>
 
           <div className="mt-8 grid w-full max-w-xl gap-4 sm:grid-cols-3">
@@ -313,10 +324,14 @@ export default function Login() {
       {/* Rodapé */}
       <footer className="border-t border-slate-200 bg-white px-5 py-4 text-center">
         <p className="text-xs text-slate-500">
-          Inscrições abertas até{' '}
-          <strong className="font-semibold text-slate-700">
-            19/08/2026 às 23:59
-          </strong>
+          {periodo?.aberto ? (
+            <>
+              Inscrições abertas
+              {periodo.prazo_inscricao && (
+                <> até <strong className="font-semibold text-slate-700">{periodo.prazo_inscricao}</strong></>
+              )}
+            </>
+          ) : 'Inscrições fechadas no momento'}
         </p>
       </footer>
     </div>

@@ -1,6 +1,7 @@
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload
+from app.auth import exigir_proprio_ou_admin, get_aluno_atual
 from app.database import get_db
 from app.models import Aluno, Turma, Inscricao, StatusInscricao, PeriodoInscricao
 from app.schemas import InscricaoCreate, InscricaoOut, InscricaoAlternativaCreate
@@ -27,6 +28,7 @@ def inscrever(
     matricula: str,
     inscricoes: list[InscricaoCreate],
     db: Session = Depends(get_db),
+    atual: Aluno = Depends(get_aluno_atual),
 ):
     """
     Upsert de inscrições: um aluno pode ter no máximo 1 inscrição de tipo
@@ -41,8 +43,11 @@ def inscrever(
     "alocado" numa turma pode voltar pra "fila" se alguém com posição
     melhor se inscrever depois (é assim que o mérito fica sempre certo).
     """
+    exigir_proprio_ou_admin(matricula, atual)
     aluno = _get_aluno(matricula, db)
     _checar_periodo_aberto(db)
+    if aluno.precisa_atualizar:
+        raise HTTPException(400, "Atualize seu CR do semestre antes de escolher turmas")
 
     resultado = []
     turmas_afetadas = set()
@@ -126,6 +131,7 @@ def cancelar_inscricao(
     matricula: str,
     inscricao_id: int,
     db: Session = Depends(get_db),
+    atual: Aluno = Depends(get_aluno_atual),
 ):
     """
     Cancela de verdade uma inscrição — usado quando o aluno desmarca uma
@@ -134,6 +140,7 @@ def cancelar_inscricao(
     sempre). Só funciona com o período de inscrição aberto, mesma regra
     de qualquer outra edição.
     """
+    exigir_proprio_ou_admin(matricula, atual)
     aluno = _get_aluno(matricula, db)
     _checar_periodo_aberto(db)
 
@@ -155,7 +162,12 @@ def cancelar_inscricao(
 
 
 @router.get("/{matricula}", response_model=list[InscricaoOut])
-def minhas_inscricoes(matricula: str, db: Session = Depends(get_db)):
+def minhas_inscricoes(
+    matricula: str,
+    db: Session = Depends(get_db),
+    atual: Aluno = Depends(get_aluno_atual),
+):
+    exigir_proprio_ou_admin(matricula, atual)
     aluno = db.query(Aluno).filter(Aluno.matricula == matricula.strip()).first()
     if not aluno:
         raise HTTPException(404, "Aluno não encontrado")
@@ -171,9 +183,10 @@ def minhas_inscricoes(matricula: str, db: Session = Depends(get_db)):
 def escolher_alternativa(
     data: InscricaoAlternativaCreate,
     db: Session = Depends(get_db),
+    atual: Aluno = Depends(get_aluno_atual),
 ):
     inscricao = db.query(Inscricao).filter(Inscricao.id == data.inscricao_id).first()
-    if not inscricao:
+    if not inscricao or (inscricao.aluno_id != atual.id and not atual.is_admin):
         raise HTTPException(404, "Inscrição não encontrada")
     if inscricao.status != StatusInscricao.fila:
         raise HTTPException(400, "Apenas inscrições em fila podem escolher alternativa")

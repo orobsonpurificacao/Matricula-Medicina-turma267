@@ -1,3 +1,4 @@
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import Login from './pages/Login'
 import Cadastro from './pages/Cadastro'
@@ -10,21 +11,47 @@ import Escalonamento from './pages/Escalonamento'
 import Alocacao from './pages/Alocacao'
 import TrocarSenha from './pages/TrocarSenha'
 import ReenviarComprovante from './pages/ReenviarComprovante'
+import AtualizarCR from './pages/AtualizarCR'
 import Admin from './pages/Admin'
+import Semestre from './pages/Semestre'
+import { alunoService } from './services/api'
+import { alunoLocal } from './services/sessao'
+
+// Baixadas só por quem abre essas telas
+const Questoes = lazy(() => import('./pages/Questoes'))
+const Curso = lazy(() => import('./pages/Curso'))
+const Aula = lazy(() => import('./pages/Aula'))
 
 function RotaProtegida({ children }) {
-  const aluno = localStorage.getItem('aluno')
-  return aluno ? children : <Navigate to="/" replace />
+  const aluno = alunoLocal()
+  if (!aluno) return <Navigate to="/" replace />
+  if (aluno.precisa_atualizar) return <Navigate to="/atualizar-cr" replace />
+  return children
 }
 
 function RotaProtegidaAdmin({ children }) {
-  const raw = localStorage.getItem('aluno')
-  if (!raw) return <Navigate to="/" replace />
-  const aluno = JSON.parse(raw)
+  const aluno = alunoLocal()
+  if (!aluno) return <Navigate to="/" replace />
   return aluno.is_admin ? children : <Navigate to="/disciplinas" replace />
 }
 
+// Banco de questões e curso: só o dono do conteúdo (a API confere de novo)
+function RotaConteudo({ children }) {
+  return alunoLocal()?.pode_conteudo ? <Suspense fallback={null}>{children}</Suspense> : <Navigate to="/home" replace />
+}
+
 export default function App() {
+  // Confere a sessão ao abrir o site, pra não trabalhar com dados antigos
+  const [pronto, setPronto] = useState(() => !alunoLocal())
+  useEffect(() => {
+    if (pronto) return
+    alunoService.eu()
+      .then((r) => localStorage.setItem('aluno', JSON.stringify(r.data)))
+      .catch(() => {})
+      .finally(() => setPronto(true))
+  }, [pronto])
+  if (!pronto) return null
+
   return (
     <BrowserRouter>
       <Routes>
@@ -57,6 +84,13 @@ export default function App() {
         <Route path="/reenviar-comprovante" element={
           <RotaProtegida><ReenviarComprovante /></RotaProtegida>
         } />
+        <Route path="/atualizar-cr" element={<AtualizarCR />} />
+        <Route path="/admin/semestre" element={
+          <RotaProtegidaAdmin><Semestre /></RotaProtegidaAdmin>
+        } />
+        <Route path="/questoes" element={<RotaConteudo><Questoes /></RotaConteudo>} />
+        <Route path="/curso" element={<RotaConteudo><Curso /></RotaConteudo>} />
+        <Route path="/curso/aulas/:id" element={<RotaConteudo><Aula /></RotaConteudo>} />
         <Route path="/admin" element={
           <RotaProtegidaAdmin><Admin /></RotaProtegidaAdmin>
         } />

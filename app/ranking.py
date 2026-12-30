@@ -26,7 +26,8 @@ def _matricula_para_ordenar(aluno: Aluno) -> str:
 
 
 def ordem_geral(db: Session) -> list[Aluno]:
-    alunos = db.query(Aluno).all()
+    # Quem ainda não informou o CR do semestre atual fica fora da classificação.
+    alunos = db.query(Aluno).filter(Aluno.precisa_atualizar == False).all()
 
     def chave(a: Aluno):
         if a.ordem_prioridade is not None:

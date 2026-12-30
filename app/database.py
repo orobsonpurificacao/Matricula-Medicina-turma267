@@ -7,7 +7,7 @@ DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./matricula.db")
 
 engine = create_engine(
     DATABASE_URL,
-    connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+    connect_args={"check_same_thread": False, "timeout": 30} if DATABASE_URL.startswith("sqlite") else {}
 )
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
@@ -47,10 +47,15 @@ def _migrar_colunas_novas():
             "ordem_prioridade": "INTEGER",
             "validado_por": "VARCHAR(150)",
             "validado_em": "DATETIME",
+            "precisa_atualizar": "BOOLEAN NOT NULL DEFAULT 0",
         },
         "periodo_inscricao": {
             "alocacao_liberada": "BOOLEAN NOT NULL DEFAULT 0",
             "escalonamento_liberado": "BOOLEAN NOT NULL DEFAULT 0",
+            "semestre_letivo": "VARCHAR(10) NOT NULL DEFAULT '2026.2'",
+            "aviso_titulo": "VARCHAR(200)",
+            "aviso_texto": "VARCHAR(500)",
+            "prazo_inscricao": "VARCHAR(100)",
         },
         "turmas": {
             "vagas_reservadas": "INTEGER NOT NULL DEFAULT 0",
@@ -213,7 +218,7 @@ def _horario(sigaa: str) -> str:
     Ex: '6T23' → 'Sex 13:55–15:40'
         '35M34' → 'Ter/Qui 08:50–10:35'
     """
-    DIAS = {'2':'Seg','3':'Ter','4':'Qua','5':'Qui','6':'Sex'}
+    DIAS = {'2':'Seg','3':'Ter','4':'Qua','5':'Qui','6':'Sex','7':'Sáb'}
     M = ['07:00','07:55','08:50','09:45','10:40','11:35']
     T = ['13:00','13:55','14:50','15:45','16:40','17:35']
     N = ['18:30','19:25','20:20','21:15']

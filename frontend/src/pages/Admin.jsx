@@ -468,6 +468,13 @@ export default function Admin() {
 
       <div className="mx-auto flex max-w-4xl flex-col gap-6 px-5 py-6">
 
+        <button onClick={() => navigate("/admin/semestre")} className="flex items-center justify-between rounded-2xl border border-orange-200 bg-orange-50 p-4 text-left shadow-sm transition hover:border-orange-400">
+          <span>
+            <span className="block text-sm font-semibold text-orange-900">Semestre letivo</span>
+            <span className="mt-0.5 block text-xs text-orange-800">Virar o semestre, importar turmas e editar os avisos do site</span>
+          </span>
+          <span className="text-orange-800">→</span>
+        </button>
         {msg && (
           <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
             {msg}

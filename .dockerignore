@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+*.db
+*.db-*
+uploads/
+conteudo/
+backups/
+frontend/
+tests/
+__pycache__/
