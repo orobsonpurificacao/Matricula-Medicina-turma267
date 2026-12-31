@@ -129,6 +129,17 @@ def filtros(db: Session = Depends(get_db), aluno: Aluno = Depends(get_aluno_ques
     return temas
 
 
+@router.get("/questoes/resumo")
+def resumo(db: Session = Depends(get_db), aluno: Aluno = Depends(get_aluno_questoes)):
+    """Total do banco e quantas o aluno já fez. Refazer a mesma questão conta uma vez só."""
+    publicadas = db.query(Questao).filter(Questao.publicada == True)
+    feitas = db.query(RespostaQuestao.questao_id).filter(RespostaQuestao.aluno_id == aluno.id)
+    dados = {"publicadas": publicadas.count(), "feitas": publicadas.filter(Questao.id.in_(feitas)).count()}
+    if aluno.pode_conteudo:
+        dados["rascunhos"] = db.query(Questao).filter(Questao.publicada == False).count()
+    return dados
+
+
 @router.get("/questoes/desempenho")
 def desempenho(db: Session = Depends(get_db), aluno: Aluno = Depends(get_aluno_questoes)):
     linhas = (

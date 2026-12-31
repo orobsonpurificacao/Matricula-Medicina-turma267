@@ -90,6 +90,30 @@ function Comentario({ questaoId = null, rotulo }) {
   )
 }
 
+function Resumo({ publicadas, feitas, rascunhos }) {
+  const pct = publicadas ? (100 * feitas) / publicadas : 0
+  return (
+    <div>
+      <dl className="flex flex-wrap gap-x-12 gap-y-4">
+        <div className="flex flex-col-reverse">
+          <dt className="text-pedra">{publicadas === 1 ? "questão no banco" : "questões no banco"}</dt>
+          <dd className="font-titulo text-4xl font-semibold">{publicadas}</dd>
+        </div>
+        <div className="flex flex-col-reverse">
+          <dt className="text-pedra">você já fez</dt>
+          <dd className="font-titulo text-4xl font-semibold">{feitas}</dd>
+        </div>
+      </dl>
+      <div className="mt-4 h-2 bg-linha" aria-hidden="true"><div className="h-2 bg-laranja" style={{ width: `${pct}%` }} /></div>
+      {rascunhos > 0 && (
+        <p className="mt-2 text-sm text-pedra">
+          {rascunhos === 1 ? "Mais 1 rascunho" : `Mais ${rascunhos} rascunhos`}, que só você vê.
+        </p>
+      )}
+    </div>
+  )
+}
+
 function Treino({ filtros }) {
   const [filtro, setFiltro] = useState({ area: "", tema: "", dificuldade: "" })
   const [quantidade, setQuantidade] = useState(10)
@@ -99,10 +123,14 @@ function Treino({ filtros }) {
   const [retorno, setRetorno] = useState(null)
   const [acertos, setAcertos] = useState(0)
   const [desempenho, setDesempenho] = useState([])
+  const [resumo, setResumo] = useState(null)
   const [erro, setErro] = useState("")
   const [ocupado, setOcupado] = useState(false)
 
-  const carregarDesempenho = () => questaoService.desempenho().then((r) => setDesempenho(r.data)).catch(() => {})
+  const carregarDesempenho = () => {
+    questaoService.desempenho().then((r) => setDesempenho(r.data)).catch(() => {})
+    questaoService.resumo().then((r) => setResumo(r.data)).catch(() => {})
+  }
   useEffect(() => { carregarDesempenho() }, [])
 
   async function comecar() {
@@ -178,6 +206,7 @@ function Treino({ filtros }) {
 
   return (
     <>
+      {resumo && <Resumo {...resumo} />}
       {lista && (
         <Cartao titulo={`Você acertou ${acertos} de ${lista.length}`}>
           <p className="text-sm text-slate-600">Aproveitamento de {Math.round((100 * acertos) / lista.length)}%.</p>

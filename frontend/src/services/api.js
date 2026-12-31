@@ -121,6 +121,7 @@ export const semestreService = {
 }
 
 export const questaoService = {
+  resumo: () => api.get("/questoes/resumo"),
   listar: (params) => api.get("/questoes", { params }),
   filtros: () => api.get("/questoes/filtros"),
   desempenho: () => api.get("/questoes/desempenho"),
