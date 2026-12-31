@@ -1,18 +1,18 @@
-import { Link } from "react-router-dom"
 import Topo from "./Topo"
+import Voltar from "./Voltar"
 
 const CAMPO =
   "w-full rounded-md border border-pedra/50 bg-white px-3.5 py-2.5 text-base text-grafite outline-none transition placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-laranja"
 
-export function Pagina({ titulo, voltar = "/home", rotuloVoltar = "Início", acoes, largura = "max-w-4xl", children }) {
+export function Pagina({ titulo, voltar = "/home", rotuloVoltar = "Voltar ao início", acoes, largura = "max-w-4xl", children }) {
   return (
     <div className="min-h-dvh bg-white font-corpo lining-nums text-grafite">
       <Topo />
       <main className={`mx-auto flex ${largura} flex-col gap-6 px-5 pb-16 sm:px-8`}>
         <div className="flex flex-wrap items-end justify-between gap-4 pt-8 sm:pt-10">
           <div className="min-w-0">
-            <Link to={voltar} className="text-pedra underline underline-offset-4 hover:text-grafite">{rotuloVoltar}</Link>
-            <h1 className="mt-2 font-titulo text-3xl font-bold leading-tight sm:text-4xl">{titulo}</h1>
+            <Voltar para={voltar}>{rotuloVoltar}</Voltar>
+            <h1 className="font-titulo text-3xl font-bold leading-tight sm:text-4xl">{titulo}</h1>
           </div>
           {acoes}
         </div>

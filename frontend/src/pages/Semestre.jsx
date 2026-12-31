@@ -63,7 +63,7 @@ export default function Semestre() {
   })
 
   return (
-    <Pagina titulo="Semestre letivo" voltar="/admin" rotuloVoltar="Painel">
+    <Pagina titulo="Semestre letivo" voltar="/admin" rotuloVoltar="Voltar ao painel">
       <Aviso>{msg}</Aviso>
       <Aviso tipo="erro">{erro}</Aviso>
       {periodo && resumo && (

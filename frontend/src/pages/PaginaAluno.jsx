@@ -4,6 +4,7 @@ import { disciplinaService, inscricaoService } from "../services/api"
 import { alunoLocal, usePeriodo } from "../services/sessao"
 import { DIAS_ORDEM, parseHorario } from "../utils/grade"
 import Topo from "../components/Topo"
+import Voltar from "../components/Voltar"
 
 const NOMES = { Seg: "Segunda", Ter: "Terça", Qua: "Quarta", Qui: "Quinta", Sex: "Sexta", Sáb: "Sábado" }
 const OBSERVACAO = {
@@ -117,6 +118,7 @@ export default function PaginaAluno() {
       <main className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
         <section className="grid gap-6 py-10 md:grid-cols-[1fr_auto] md:items-end md:py-14">
           <div>
+            <Voltar />
             <h1 className="font-titulo text-4xl font-bold leading-tight sm:text-5xl">Página do aluno</h1>
             <p className="mt-2 text-pedra">{aluno.nome}, matrícula {matricula}, CR {String(aluno.cr ?? "").replace(".", ",")}</p>
             {!aluno.validado && (

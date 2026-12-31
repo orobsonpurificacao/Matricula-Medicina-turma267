@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import Topo from "../components/Topo"
+import Voltar from "../components/Voltar"
 import { Aviso, Botao, Campo } from "../components/ui"
 import { calendarioService, mensagemErro } from "../services/api"
 import { alunoLocal } from "../services/sessao"
@@ -130,6 +131,7 @@ export default function Calendario() {
       <main className="mx-auto max-w-5xl px-5 pb-16 sm:px-8">
         <div className="flex flex-wrap items-end justify-between gap-6 py-8 sm:py-10">
           <div>
+            <Voltar />
             <h1 className="font-titulo text-4xl font-bold sm:text-5xl">Calendário {semestre}</h1>
             {proximo && (
               <p className="mt-3 text-lg">

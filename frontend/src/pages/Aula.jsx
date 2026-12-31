@@ -169,7 +169,7 @@ export default function Aula() {
 
   const pronta = aula?.id === id
   return (
-    <Pagina titulo={pronta ? aula.titulo : "Aula"} voltar="/curso" rotuloVoltar="Curso"
+    <Pagina titulo={pronta ? aula.titulo : "Aula"} voltar="/curso" rotuloVoltar="Voltar ao curso"
       acoes={pronta && !editando && <Botao tipo="secundario" className="!px-3 !py-1.5 !text-xs" onClick={() => setParams({ editar: "1" })}>Editar</Botao>}>
       <Aviso tipo="erro">{erro}</Aviso>
       {pronta && editando && (
