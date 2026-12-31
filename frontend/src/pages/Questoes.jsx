@@ -300,6 +300,7 @@ function Cadastro({ filtros, recarregarFiltros }) {
   const [pagina, setPagina] = useState(1)
   const [dados, setDados] = useState(null)
   const [editando, setEditando] = useState(null)
+  const [publicando, setPublicando] = useState("")
   const [erro, setErro] = useState("")
 
   const carregar = useCallback(() => {
@@ -317,6 +318,31 @@ function Cadastro({ filtros, recarregarFiltros }) {
       atualizar()
     } catch (err) {
       setErro(mensagemErro(err))
+    }
+  }
+
+  // Publica todos os rascunhos que batem com os filtros da tela
+  async function publicarRascunhos() {
+    setErro("")
+    try {
+      const rascunhos = []
+      const paginas = Math.ceil(dados.total / dados.por_pagina)
+      for (let p = 1; p <= paginas; p++) {
+        const { data } = await questaoService.listar({ ...filtro, pagina: p })
+        rascunhos.push(...data.itens.filter((q) => !q.publicada))
+      }
+      if (!rascunhos.length) return setErro("Não há rascunhos nesta lista.")
+      if (!confirm(`Publicar ${rascunhos.length} rascunho(s)? Eles passam a entrar nos treinos.`)) return
+      for (let i = 0; i < rascunhos.length; i++) {
+        setPublicando(`Publicando ${i + 1} de ${rascunhos.length}...`)
+        await questaoService.salvar({ ...rascunhos[i], publicada: true })
+      }
+    } catch (err) {
+      setErro(mensagemErro(err))
+    } finally {
+      setPublicando("")
+      carregar()
+      recarregarFiltros()
     }
   }
 
@@ -338,9 +364,14 @@ function Cadastro({ filtros, recarregarFiltros }) {
           </div>
         </div>
       </Cartao>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-600">{dados ? `${dados.total} questão(ões)` : "Carregando..."}</p>
-        <Botao onClick={() => setEditando(VAZIA)}>Nova questão</Botao>
+        <div className="flex flex-wrap gap-2">
+          {dados?.total > 0 && (
+            <Botao tipo="secundario" disabled={!!publicando} onClick={publicarRascunhos}>{publicando || "Publicar rascunhos da lista"}</Botao>
+          )}
+          <Botao onClick={() => setEditando(VAZIA)}>Nova questão</Botao>
+        </div>
       </div>
       <Aviso tipo="erro">{erro}</Aviso>
       {dados?.itens.map((q) => (
