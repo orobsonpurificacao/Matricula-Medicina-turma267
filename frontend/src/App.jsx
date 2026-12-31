@@ -43,7 +43,7 @@ function RotaProtegidaAdmin({ children }) {
   return aluno.is_admin ? children : <Navigate to="/disciplinas" replace />
 }
 
-// Banco de questões e curso: só o dono do conteúdo (a API confere de novo)
+// Curso: só o dono do conteúdo (a API confere de novo)
 function RotaConteudo({ children }) {
   return alunoLocal()?.pode_conteudo ? <Suspense fallback={null}>{children}</Suspense> : <Navigate to="/home" replace />
 }
@@ -102,7 +102,7 @@ export default function App() {
         <Route path="/admin/semestre" element={
           <RotaProtegidaAdmin><Semestre /></RotaProtegidaAdmin>
         } />
-        <Route path="/questoes" element={<RotaConteudo><Questoes /></RotaConteudo>} />
+        <Route path="/questoes" element={<RotaLogada><Suspense fallback={null}><Questoes /></Suspense></RotaLogada>} />
         <Route path="/curso" element={<RotaConteudo><Curso /></RotaConteudo>} />
         <Route path="/curso/aulas/:id" element={<RotaConteudo><Aula /></RotaConteudo>} />
         <Route path="/admin" element={

@@ -21,7 +21,9 @@ O processo de escolha de turmas práticas na UFBA envolve disputa por vagas limi
 - Painel administrativo para validação de comprovantes e execução do escalonamento
 - Login por sessão (cookie httpOnly)
 - Virada de semestre com backup, histórico e importação de turmas por CSV
-- Banco de questões e curso de dados públicos (acesso restrito por `CONTEUDO_MATRICULAS`)
+- Banco de questões com treino, comentários dos alunos, botão de abrir/fechar e exportação
+- Calendário acadêmico editável
+- Curso de pesquisa com dados públicos (acesso restrito por `CONTEUDO_MATRICULAS`)
 - Segunda rodada de escalonamento para alunos em fila escolherem turma alternativa
 
 ---

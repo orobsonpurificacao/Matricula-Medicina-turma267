@@ -4,13 +4,13 @@ export default function Alternativas({ opcoes, escolhida, gabarito, aoEscolher }
   return (
     <div className="mt-4 flex flex-col gap-2">
       {opcoes.map((texto, i) => {
-        let cor = "border-slate-200 bg-white hover:border-orange-300"
+        let cor = "border-linha bg-white hover:border-grafite"
         if (respondida && i === gabarito) cor = "border-emerald-400 bg-emerald-50"
         else if (respondida && i === escolhida) cor = "border-red-400 bg-red-50"
-        else if (i === escolhida) cor = "border-orange-500 bg-orange-50"
+        else if (i === escolhida) cor = "border-grafite bg-[#fff1e8]"
         return (
           <button key={i} type="button" disabled={respondida} aria-pressed={i === escolhida} onClick={() => aoEscolher(i)}
-            className={`flex items-start gap-3 rounded-xl border px-4 py-3 text-left text-sm leading-6 transition ${cor}`}>
+            className={`flex items-start gap-3 rounded-md border-2 px-4 py-3 text-left text-base leading-6 transition ${cor}`}>
             <span className="font-bold">{"ABCDE"[i]}</span>
             <span className="min-w-0 flex-1 whitespace-pre-line">{texto}</span>
             {respondida && i === gabarito && <span className="text-xs font-semibold text-emerald-800">Correta</span>}

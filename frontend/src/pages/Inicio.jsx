@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import Topo from "../components/Topo"
-import { calendarioService } from "../services/api"
+import { calendarioService, questaoService } from "../services/api"
 import { alunoLocal, usePeriodo } from "../services/sessao"
 
 // Traço grafite com um único detalhe laranja em cada ícone
@@ -58,7 +58,9 @@ export default function Inicio() {
   const aluno = alunoLocal() || {}
   const periodo = usePeriodo()
   const [semestre, setSemestre] = useState("")
+  const [questoes, setQuestoes] = useState(false)
   useEffect(() => {
+    questaoService.acesso().then((r) => setQuestoes(r.data.disponivel)).catch(() => {})
     calendarioService.listar().then((r) => setSemestre(r.data[0]?.semestre_letivo || "")).catch(() => {})
   }, [])
 
@@ -73,8 +75,8 @@ export default function Inicio() {
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-5 pb-10 sm:px-8">
         <h1 className="py-8 font-titulo text-3xl font-bold sm:py-10 sm:text-4xl">Olá, {aluno.nome?.trim().split(/\s+/)[0]}</h1>
         <ul className="grid flex-1 auto-rows-fr grid-cols-2 border-2 border-grafite">
-          <Porta icone="questoes" nome="Banco de Questões" detalhe={dono ? "Residência e ENAMED" : "Residência e ENAMED, em breve"} para={dono && "/questoes"} />
           <Porta icone="aluno" nome="Página do aluno" detalhe={matricula} para="/aluno" />
+          <Porta icone="questoes" nome="Banco de Questões" detalhe={questoes ? "Residência e ENAMED" : "Residência e ENAMED, em breve"} para={questoes && "/questoes"} />
           <Porta icone="calendario" nome={`Calendário ${semestre}`} detalhe="Matrícula, aulas e feriados" para="/calendario" />
           <Porta icone="pesquisa" nome="Pesquisa com dados públicos" detalhe={dono ? "Curso e materiais" : "Em breve"} para={dono && "/curso"} />
         </ul>

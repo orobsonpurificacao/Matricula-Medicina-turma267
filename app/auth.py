@@ -15,7 +15,7 @@ from fastapi import Cookie, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Aluno, Sessao
+from app.models import Aluno, ModuloSite, Sessao
 
 COOKIE = "sessao267"
 DURACAO = timedelta(days=30)
@@ -83,6 +83,18 @@ def get_dono_conteudo(aluno: Aluno = Depends(get_aluno_atual)) -> Aluno:
     """Banco de questões e curso: só as matrículas em CONTEUDO_MATRICULAS."""
     if not aluno.pode_conteudo:
         raise HTTPException(403, "Área restrita")
+    return aluno
+
+
+def questoes_liberado(db: Session) -> bool:
+    m = db.get(ModuloSite, "questoes")
+    return bool(m and m.liberado)
+
+
+def get_aluno_questoes(aluno: Aluno = Depends(get_aluno_atual), db: Session = Depends(get_db)) -> Aluno:
+    """Treino: qualquer aluno enquanto o banco de questões estiver ligado."""
+    if not aluno.pode_conteudo and not questoes_liberado(db):
+        raise HTTPException(403, "O banco de questões não está disponível no momento")
     return aluno
 
 

@@ -68,7 +68,7 @@ def test_toda_rota_exige_login_menos_as_publicas(api):
                 continue
             caminho = r.path
             for p in r.dependant.path_params:
-                caminho = caminho.replace("{%s}" % p.name, "1")
+                caminho = caminho.replace("{%s}" % p.name, "1").replace("{%s:int}" % p.name, "1")
             assert c.request(m, caminho).status_code == 401, (m, r.path)
 
 
@@ -234,3 +234,51 @@ def test_calendario(api):
     assert r.status_code == 201
     assert adm.put(f"/calendario/{r.json()['id']}", json={**novo, "fim": "2027-04-01"}).status_code == 422
     assert adm.delete(f"/calendario/{r.json()['id']}").status_code == 204
+
+
+def test_questoes_para_a_turma(api):
+    import io, json, zipfile
+    dono, al = entrar(api, "221000"), entrar(api, "221001")
+    img = dono.post("/questoes/imagem", files={"imagem": ("l.png", b"\x89PNG\r\n\x1a\nxx")}).json()["id"]
+    pub = dono.post("/questoes", json={**Q, "imagem_id": img, "publicada": True}).json()["id"]
+    rasc = dono.post("/questoes", json={**Q, "area": "Secreta", "enunciado": "Rascunho"}).json()["id"]
+    dono.post("/curso/roteiro-inicial")
+    mat = dono.post("/curso/aulas/1/arquivos", files={"arquivo": ("b.csv", b"a")}).json()["arquivos"][0]["id"]
+
+    assert al.get("/questoes/acesso").json() == {"liberado": False, "disponivel": False}
+    assert al.get("/questoes/treino").status_code == 403
+    assert al.put("/questoes/acesso", json={"liberado": True}).status_code == 403
+    assert dono.put("/questoes/acesso", json={"liberado": True}).status_code == 200
+
+    assert [q["id"] for q in al.get("/questoes/treino").json()] == [pub]
+    assert "Secreta" not in al.get("/questoes/filtros").json()
+    assert al.post(f"/questoes/{rasc}/responder", json={"escolhida": 0}).status_code == 404
+    assert al.post(f"/questoes/{pub}/responder", json={"escolhida": 1}).json()["acertou"]
+    assert al.get(f"/conteudo/arquivos/{img}").status_code == 200
+    assert al.get(f"/conteudo/arquivos/{mat}").status_code == 404
+    for r in ("/questoes", "/questoes/feedback", "/questoes/exportar", "/curso"):
+        assert al.get(r).status_code == 403, r
+    assert al.post("/questoes", json=Q).status_code == 403
+    assert al.put(f"/questoes/{pub}", json=Q).status_code == 403
+    assert al.delete(f"/questoes/{pub}").status_code == 403
+    assert al.post("/questoes/importar", json={"csv": "x"}).status_code == 403
+
+    assert al.post("/questoes/feedback", json={"questao_id": pub, "tipo": "gabarito"}).status_code == 201
+    assert al.post("/questoes/feedback", json={"questao_id": rasc, "tipo": "gabarito"}).status_code == 404
+    assert al.post("/questoes/feedback", json={"tipo": "plataforma", "texto": " "}).status_code == 422
+    assert al.post("/questoes/feedback", json={"tipo": "plataforma", "texto": "Gostei"}).status_code == 201
+    f = dono.get("/questoes/feedback").json()
+    assert len(f) == 2 and f[1]["questao"]["id"] == pub
+    assert dono.patch(f"/questoes/feedback/{f[1]['id']}", json={"resolvido": True}).status_code == 204
+
+    z = zipfile.ZipFile(io.BytesIO(dono.get("/questoes/exportar").content))
+    texto = z.read("banco.json").decode()
+    banco = json.loads(texto)
+    assert len(banco["questoes"]) == 2 and len(banco["feedback"]) == 2
+    assert banco["questoes"][0]["imagem"] in z.namelist() and banco["questoes"][0]["acertos"] == 1
+    assert "221001" not in texto and "Aluno 1" not in texto
+
+    dono.put("/questoes/acesso", json={"liberado": False})
+    assert al.get("/questoes/treino").status_code == 403
+    assert dono.get("/questoes/treino").status_code == 200
+    assert dono.delete(f"/questoes/{pub}").status_code == 204

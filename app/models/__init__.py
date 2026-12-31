@@ -233,3 +233,24 @@ class EventoCalendario(Base):
     inicio = Column(Date, nullable=False)
     fim = Column(Date, nullable=False)
     tipo = Column(String(10), nullable=False)
+
+
+class ModuloSite(Base):
+    """Liga e desliga partes do site para os alunos. O dono do conteúdo sempre vê."""
+    __tablename__ = "modulos_site"
+    nome = Column(String(30), primary_key=True)
+    liberado = Column(Boolean, nullable=False, default=False)
+
+
+class FeedbackQuestoes(Base):
+    """Sem questao_id, o comentário é sobre a plataforma."""
+    __tablename__ = "feedback_questoes"
+    id = Column(Integer, primary_key=True)
+    questao_id = Column(Integer, ForeignKey("questoes.id"), nullable=True, index=True)
+    aluno_id = Column(Integer, ForeignKey("alunos.id"), nullable=False)
+    tipo = Column(String(20), nullable=False)
+    texto = Column(Text, nullable=False, default="")
+    resolvido = Column(Boolean, nullable=False, default=False)
+    criado_em = Column(DateTime, default=datetime.utcnow)
+    questao = relationship("Questao")
+    aluno = relationship("Aluno")

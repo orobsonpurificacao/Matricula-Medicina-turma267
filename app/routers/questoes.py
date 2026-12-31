@@ -1,21 +1,29 @@
-"""Banco de questões — por enquanto só o dono do conteúdo acessa (CONTEUDO_MATRICULAS)."""
+"""
+Banco de questões. O dono (CONTEUDO_MATRICULAS) cadastra; os alunos treinam e
+comentam enquanto o módulo estiver ligado.
+"""
+import io
+import json
 import os
 import random
+import zipfile
+from datetime import date
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 from sqlalchemy import Integer, func
 from sqlalchemy.orm import Session
 
 from app.arquivos import apagar, salvar_upload
-from app.auth import get_dono_conteudo
+from app.auth import get_aluno_atual, get_aluno_questoes, get_dono_conteudo, questoes_liberado
 from app.database import get_db
-from app.models import Aluno, Arquivo, Questao, RespostaQuestao
+from app.models import Aluno, Arquivo, FeedbackQuestoes, ModuloSite, Questao, RespostaQuestao
 from app.planilha import ler_csv
 
-router = APIRouter(tags=["Banco de questões"], dependencies=[Depends(get_dono_conteudo)])
+router = APIRouter(tags=["Banco de questões"])
+DONO = [Depends(get_dono_conteudo)]
 CONTEUDO_DIR = "conteudo"
 IMAGENS = {".png", ".jpg", ".jpeg"}
 
@@ -76,6 +84,13 @@ def _get(db: Session, questao_id: int) -> Questao:
     return q
 
 
+def _get_visivel(db: Session, questao_id: int, aluno: Aluno) -> Questao:
+    q = _get(db, questao_id)
+    if not q.publicada and not aluno.pode_conteudo:
+        raise HTTPException(404, "Questão não encontrada")
+    return q
+
+
 def _filtrar(q, area, tema, dificuldade, busca=None):
     if area:
         q = q.filter(Questao.area == area)
@@ -88,7 +103,7 @@ def _filtrar(q, area, tema, dificuldade, busca=None):
     return q
 
 
-@router.get("/questoes")
+@router.get("/questoes", dependencies=DONO)
 def listar(
     area: str = "", tema: str = "", dificuldade: str = "", busca: str = "",
     direitos: str = "", pagina: int = 1, db: Session = Depends(get_db),
@@ -102,9 +117,12 @@ def listar(
 
 
 @router.get("/questoes/filtros")
-def filtros(db: Session = Depends(get_db)):
+def filtros(db: Session = Depends(get_db), aluno: Aluno = Depends(get_aluno_questoes)):
     temas: dict[str, list[str]] = {}
-    for area, tema in db.query(Questao.area, Questao.tema).distinct().order_by(Questao.area, Questao.tema):
+    q = db.query(Questao.area, Questao.tema)
+    if not aluno.pode_conteudo:
+        q = q.filter(Questao.publicada == True)
+    for area, tema in q.distinct().order_by(Questao.area, Questao.tema):
         temas.setdefault(area, [])
         if tema:
             temas[area].append(tema)
@@ -112,7 +130,7 @@ def filtros(db: Session = Depends(get_db)):
 
 
 @router.get("/questoes/desempenho")
-def desempenho(db: Session = Depends(get_db), aluno: Aluno = Depends(get_dono_conteudo)):
+def desempenho(db: Session = Depends(get_db), aluno: Aluno = Depends(get_aluno_questoes)):
     linhas = (
         db.query(Questao.area, func.count(RespostaQuestao.id), func.sum(RespostaQuestao.acertou.cast(Integer)))
         .join(RespostaQuestao, RespostaQuestao.questao_id == Questao.id)
@@ -125,7 +143,7 @@ def desempenho(db: Session = Depends(get_db), aluno: Aluno = Depends(get_dono_co
 @router.get("/questoes/treino")
 def treino(
     area: str = "", tema: str = "", dificuldade: str = "", quantidade: int = 10,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db), aluno: Aluno = Depends(get_aluno_questoes),
 ):
     """Sorteia questões publicadas. O gabarito não vai junto: só vem depois de responder."""
     ids = [i for (i,) in _filtrar(
@@ -136,7 +154,7 @@ def treino(
     return [{c: getattr(por_id[i], c) for c in campos} for i in sorteadas]
 
 
-@router.post("/questoes", status_code=201)
+@router.post("/questoes", status_code=201, dependencies=DONO)
 def criar(data: QuestaoIn, db: Session = Depends(get_db)):
     q = Questao(**data.model_dump())
     db.add(q)
@@ -144,7 +162,7 @@ def criar(data: QuestaoIn, db: Session = Depends(get_db)):
     return _dict(q)
 
 
-@router.put("/questoes/{questao_id}")
+@router.put("/questoes/{questao_id:int}", dependencies=DONO)
 def editar(questao_id: int, data: QuestaoIn, db: Session = Depends(get_db)):
     q = _get(db, questao_id)
     imagem_antiga = q.imagem_id
@@ -156,23 +174,24 @@ def editar(questao_id: int, data: QuestaoIn, db: Session = Depends(get_db)):
     return _dict(q)
 
 
-@router.delete("/questoes/{questao_id}", status_code=204)
+@router.delete("/questoes/{questao_id:int}", status_code=204, dependencies=DONO)
 def excluir(questao_id: int, db: Session = Depends(get_db)):
     q = _get(db, questao_id)
     imagem = q.imagem_id
     db.query(RespostaQuestao).filter(RespostaQuestao.questao_id == q.id).delete()
+    db.query(FeedbackQuestoes).filter(FeedbackQuestoes.questao_id == q.id).delete()
     db.delete(q)
     db.commit()
     if imagem:
         _apagar_arquivo(db, imagem)
 
 
-@router.post("/questoes/{questao_id}/responder")
+@router.post("/questoes/{questao_id:int}/responder")
 def responder(
     questao_id: int, data: Resposta,
-    db: Session = Depends(get_db), aluno: Aluno = Depends(get_dono_conteudo),
+    db: Session = Depends(get_db), aluno: Aluno = Depends(get_aluno_questoes),
 ):
-    q = _get(db, questao_id)
+    q = _get_visivel(db, questao_id, aluno)
     if data.escolhida >= len(q.alternativas):
         raise HTTPException(422, "Alternativa inválida")
     acertou = data.escolhida == q.correta
@@ -185,7 +204,7 @@ _SEM_ACENTO = {"fácil": "facil", "média": "media", "medio": "media", "médio":
                "pública": "publica"}
 
 
-@router.post("/questoes/importar")
+@router.post("/questoes/importar", dependencies=DONO)
 def importar(data: ImportarQuestoes, db: Session = Depends(get_db)):
     """Entram como rascunho. Só grava se a planilha inteira estiver certa."""
     linhas = ler_csv(data.csv, ["area", "enunciado", "a", "b", "correta"])
@@ -223,6 +242,99 @@ def importar(data: ImportarQuestoes, db: Session = Depends(get_db)):
     return {"questoes": len(novas), "erros": erros, "gravado": gravado}
 
 
+# ── Ligar/desligar, feedback e exportação ────────────────────────────────────
+
+class Liberar(BaseModel):
+    liberado: bool
+
+
+class FeedbackIn(BaseModel):
+    questao_id: Optional[int] = None
+    tipo: Literal["gabarito", "enunciado", "outro", "plataforma"]
+    texto: str = Field("", max_length=2000)
+
+    @model_validator(mode="after")
+    def _coerente(self):
+        self.texto = self.texto.strip()
+        if (self.questao_id is None) != (self.tipo == "plataforma"):
+            raise ValueError("Tipo de comentário inválido")
+        if self.tipo in ("outro", "plataforma") and not self.texto:
+            raise ValueError("Escreva o seu comentário")
+        return self
+
+
+class Resolver(BaseModel):
+    resolvido: bool
+
+
+@router.get("/questoes/acesso")
+def acesso(db: Session = Depends(get_db), aluno: Aluno = Depends(get_aluno_atual)):
+    liberado = questoes_liberado(db)
+    return {"liberado": liberado, "disponivel": liberado or aluno.pode_conteudo}
+
+
+@router.put("/questoes/acesso", dependencies=DONO)
+def mudar_acesso(data: Liberar, db: Session = Depends(get_db)):
+    db.merge(ModuloSite(nome="questoes", liberado=data.liberado))
+    db.commit()
+    return {"liberado": data.liberado}
+
+
+@router.post("/questoes/feedback", status_code=201)
+def comentar(data: FeedbackIn, db: Session = Depends(get_db), aluno: Aluno = Depends(get_aluno_questoes)):
+    if data.questao_id is not None:
+        _get_visivel(db, data.questao_id, aluno)
+    db.add(FeedbackQuestoes(aluno_id=aluno.id, **data.model_dump()))
+    db.commit()
+
+
+@router.get("/questoes/feedback", dependencies=DONO)
+def listar_feedback(db: Session = Depends(get_db)):
+    itens = db.query(FeedbackQuestoes).order_by(FeedbackQuestoes.resolvido, FeedbackQuestoes.id.desc()).limit(500)
+    return [
+        {"id": f.id, "tipo": f.tipo, "texto": f.texto, "resolvido": f.resolvido, "criado_em": f.criado_em,
+         "aluno": f.aluno.nome, "questao": _dict(f.questao) if f.questao else None}
+        for f in itens
+    ]
+
+
+@router.patch("/questoes/feedback/{feedback_id}", status_code=204, dependencies=DONO)
+def resolver_feedback(feedback_id: int, data: Resolver, db: Session = Depends(get_db)):
+    f = db.get(FeedbackQuestoes, feedback_id)
+    if not f:
+        raise HTTPException(404, "Comentário não encontrado")
+    f.resolvido = data.resolvido
+    db.commit()
+
+
+@router.get("/questoes/exportar", dependencies=DONO)
+def exportar(db: Session = Depends(get_db)):
+    """ZIP com tudo o que vai para o site novo. Não leva nome nem matrícula de aluno."""
+    imagens = {a.id: a for a in db.query(Arquivo).join(Questao, Questao.imagem_id == Arquivo.id)}
+    questoes = []
+    for q in db.query(Questao).order_by(Questao.id):
+        item = _dict(q)
+        img = imagens.get(item.pop("imagem_id"))
+        item["imagem"] = f"imagens/{os.path.basename(img.caminho)}" if img else None
+        n, certas = db.query(func.count(RespostaQuestao.id), func.sum(RespostaQuestao.acertou.cast(Integer))).filter(
+            RespostaQuestao.questao_id == q.id).one()
+        item["respostas"], item["acertos"] = n, int(certas or 0)
+        questoes.append(item)
+    feedback = [
+        {"questao_id": f.questao_id, "tipo": f.tipo, "texto": f.texto, "resolvido": f.resolvido, "criado_em": f.criado_em}
+        for f in db.query(FeedbackQuestoes).order_by(FeedbackQuestoes.id)
+    ]
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("banco.json", json.dumps({"versao": 1, "questoes": questoes, "feedback": feedback},
+                                            ensure_ascii=False, indent=1, default=str))
+        for a in imagens.values():
+            if os.path.isfile(a.caminho):
+                z.write(a.caminho, f"imagens/{os.path.basename(a.caminho)}")
+    return Response(buf.getvalue(), media_type="application/zip", headers={
+        "Content-Disposition": f'attachment; filename="banco-de-questoes-{date.today()}.zip"'})
+
+
 # ── Arquivos (imagens de questões e materiais de aula) ───────────────────────
 
 def _apagar_arquivo(db: Session, arquivo_id: int) -> None:
@@ -234,7 +346,7 @@ def _apagar_arquivo(db: Session, arquivo_id: int) -> None:
         apagar(caminho)
 
 
-@router.post("/questoes/imagem", status_code=201)
+@router.post("/questoes/imagem", status_code=201, dependencies=DONO)
 def enviar_imagem(imagem: UploadFile = File(...), db: Session = Depends(get_db)):
     caminho, tamanho = salvar_upload(imagem, CONTEUDO_DIR, IMAGENS, 5)
     arq = Arquivo(nome=os.path.basename(imagem.filename or "imagem"), caminho=caminho, tamanho=tamanho)
@@ -244,8 +356,12 @@ def enviar_imagem(imagem: UploadFile = File(...), db: Session = Depends(get_db))
 
 
 @router.get("/conteudo/arquivos/{arquivo_id}")
-def baixar(arquivo_id: int, db: Session = Depends(get_db)):
+def baixar(arquivo_id: int, db: Session = Depends(get_db), aluno: Aluno = Depends(get_aluno_questoes)):
     arq = db.get(Arquivo, arquivo_id)
+    # Aluno só abre imagem de questão publicada; material de aula é do dono
+    if not aluno.pode_conteudo and not db.query(Questao.id).filter(
+        Questao.imagem_id == arquivo_id, Questao.publicada == True).first():
+        raise HTTPException(404, "Arquivo não encontrado")
     if not arq or not os.path.isfile(arq.caminho):
         raise HTTPException(404, "Arquivo não encontrado")
     imagem = os.path.splitext(arq.caminho)[1] in IMAGENS

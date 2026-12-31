@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { mensagemErro, questaoService, urlArquivo } from "../services/api"
+import { alunoLocal } from "../services/sessao"
 import Alternativas, { EditorAlternativas } from "../components/Alternativas"
 import ImportarCsv from "../components/ImportarCsv"
 import { Aviso, Botao, Campo, Cartao, Etiqueta, Pagina } from "../components/ui"
@@ -39,6 +40,56 @@ function Filtros({ filtros, valor, aoMudar }) {
   )
 }
 
+const TIPOS_FEEDBACK = { gabarito: "Gabarito errado", enunciado: "Enunciado confuso", outro: "Outro problema ou sugestão" }
+
+function Comentario({ questaoId = null, rotulo }) {
+  const [aberto, setAberto] = useState(false)
+  const [tipo, setTipo] = useState(questaoId ? "gabarito" : "plataforma")
+  const [texto, setTexto] = useState("")
+  const [estado, setEstado] = useState("")
+  const [erro, setErro] = useState("")
+
+  async function enviar(e) {
+    e.preventDefault()
+    setErro("")
+    setEstado("enviando")
+    try {
+      await questaoService.comentar({ questao_id: questaoId, tipo, texto })
+      setEstado("enviado")
+      setTexto("")
+      setAberto(false)
+    } catch (err) {
+      setErro(mensagemErro(err))
+      setEstado("")
+    }
+  }
+
+  if (!aberto) {
+    return (
+      <p>
+        {estado === "enviado" && <span role="status" className="mr-3">Comentário enviado. Obrigado!</span>}
+        <button type="button" onClick={() => { setAberto(true); setEstado("") }} className="cursor-pointer underline underline-offset-4">{rotulo}</button>
+      </p>
+    )
+  }
+  return (
+    <form onSubmit={enviar} className="flex flex-col gap-4 border-l-4 border-laranja pl-4">
+      {questaoId && (
+        <Campo as="select" rotulo="O que aconteceu?" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+          {Object.entries(TIPOS_FEEDBACK).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </Campo>
+      )}
+      <Campo as="textarea" rows={3} maxLength={2000} rotulo={questaoId ? "Detalhes" : "O que você achou? O que falta?"}
+        ajuda="Seu nome vai junto, para tirarmos dúvidas se precisar." value={texto} onChange={(e) => setTexto(e.target.value)} />
+      <Aviso tipo="erro">{erro}</Aviso>
+      <div className="flex gap-2">
+        <Botao type="submit" disabled={estado === "enviando"}>Enviar comentário</Botao>
+        <Botao tipo="secundario" onClick={() => setAberto(false)}>Cancelar</Botao>
+      </div>
+    </form>
+  )
+}
+
 function Treino({ filtros }) {
   const [filtro, setFiltro] = useState({ area: "", tema: "", dificuldade: "" })
   const [quantidade, setQuantidade] = useState(10)
@@ -58,7 +109,7 @@ function Treino({ filtros }) {
     setErro("")
     try {
       const { data } = await questaoService.treino({ ...filtro, quantidade })
-      if (!data.length) return setErro("Nenhuma questão publicada com esses filtros.")
+      if (!data.length) return setErro("Ainda não há questões publicadas com esses filtros.")
       setLista(data)
       setI(0)
       setAcertos(0)
@@ -120,6 +171,7 @@ function Treino({ filtros }) {
             ? <Botao onClick={avancar}>{i + 1 === lista.length ? "Ver resultado" : "Próxima"}</Botao>
             : <Botao onClick={responder} disabled={escolhida === null || ocupado}>Responder</Botao>}
         </div>
+        <div className="mt-6 border-t border-linha pt-4"><Comentario key={q.id} questaoId={q.id} rotulo="Reportar problema nesta questão" /></div>
       </Cartao>
     )
   }
@@ -320,31 +372,125 @@ function Cadastro({ filtros, recarregarFiltros }) {
   )
 }
 
+function Comentarios() {
+  const [itens, setItens] = useState(null)
+  const [erro, setErro] = useState("")
+  const carregar = useCallback(() => {
+    questaoService.comentarios().then((r) => setItens(r.data)).catch((e) => setErro(mensagemErro(e)))
+  }, [])
+  useEffect(() => { carregar() }, [carregar])
+  if (erro) return <Aviso tipo="erro">{erro}</Aviso>
+  if (itens?.length === 0) return <p>Nenhum comentário ainda. Eles aparecem aqui assim que alguém enviar.</p>
+  return (
+    <ul className="border-t border-linha">
+      {itens?.map((f) => (
+        <li key={f.id} className={`border-b border-linha py-5 ${f.resolvido ? "text-pedra" : ""}`}>
+          <p className="font-semibold">{TIPOS_FEEDBACK[f.tipo] || "Sobre a plataforma"}</p>
+          <p className="text-sm text-pedra">{f.aluno}, {new Date(`${f.criado_em}Z`).toLocaleDateString("pt-BR")}</p>
+          {f.texto && <p className="mt-2 whitespace-pre-line">{f.texto}</p>}
+          {f.questao && (
+            <details className="mt-2">
+              <summary className="cursor-pointer underline underline-offset-4">Ver a questão {f.questao.id}</summary>
+              <p className="mt-2 whitespace-pre-line">{f.questao.enunciado}</p>
+              <ol className="mt-2">{f.questao.alternativas.map((a, i) => (
+                <li key={i} className={i === f.questao.correta ? "font-semibold" : ""}>{"ABCDE"[i]}) {a}{i === f.questao.correta && " (gabarito)"}</li>
+              ))}</ol>
+            </details>
+          )}
+          <button className="mt-3 cursor-pointer underline decoration-laranja decoration-2 underline-offset-4"
+            onClick={() => questaoService.resolver(f.id, !f.resolvido).then(carregar).catch((e) => setErro(mensagemErro(e)))}>
+            {f.resolvido ? "Reabrir" : "Marcar como resolvido"}
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Acesso({ liberado, aoMudar }) {
+  const [erro, setErro] = useState("")
+  async function mudar() {
+    if (!liberado && !confirm("Abrir o banco de questões para toda a turma? Só as questões publicadas aparecem.")) return
+    setErro("")
+    try {
+      await questaoService.liberar(!liberado)
+      aoMudar()
+    } catch (err) {
+      setErro(mensagemErro(err))
+    }
+  }
+  return (
+    <>
+      <Cartao titulo={liberado ? "Aberto para a turma" : "Fechado para a turma"}
+        descricao={liberado
+          ? "Os alunos veem as questões publicadas. Ao fechar, nada é apagado: some para eles e continua para você."
+          : "Só você vê. Os alunos encontram “em breve” na tela inicial."}>
+        <Botao tipo={liberado ? "perigo" : "primario"} onClick={mudar}>{liberado ? "Fechar para a turma" : "Abrir para a turma"}</Botao>
+        <Aviso tipo="erro">{erro}</Aviso>
+      </Cartao>
+      <Cartao titulo="Levar para outro site"
+        descricao="Baixa um arquivo com todas as questões, imagens, acertos por questão e comentários. Não inclui nome nem matrícula de ninguém.">
+        <a href="/api/questoes/exportar" download className="inline-block rounded-md border border-pedra/50 px-5 py-3 font-semibold hover:bg-slate-50">Baixar banco completo</a>
+      </Cartao>
+    </>
+  )
+}
+
+const ABAS = [["treinar", "Treinar"], ["cadastro", "Cadastro"], ["importar", "Importar"], ["comentarios", "Comentários"], ["acesso", "Acesso"]]
+
 export default function Questoes() {
+  const dono = alunoLocal()?.pode_conteudo
   const [aba, setAba] = useState("treinar")
   const [filtros, setFiltros] = useState({})
+  const [acesso, setAcesso] = useState(null)
+  const [erro, setErro] = useState("")
   const carregarFiltros = useCallback(() => {
     questaoService.filtros().then((r) => setFiltros(r.data)).catch(() => {})
   }, [])
-  useEffect(() => { carregarFiltros() }, [carregarFiltros])
+  const carregarAcesso = useCallback(() => {
+    questaoService.acesso().then((r) => setAcesso(r.data)).catch((e) => setErro(mensagemErro(e)))
+  }, [])
+  useEffect(() => { carregarFiltros(); carregarAcesso() }, [carregarFiltros, carregarAcesso])
 
   return (
-    <Pagina titulo="Banco de questões">
-      <nav className="flex gap-1 rounded-xl bg-slate-200 p-1">
-        {[["treinar", "Treinar"], ["cadastro", "Cadastro"], ["importar", "Importar"]].map(([k, nome]) => (
-          <button key={k} onClick={() => setAba(k)} aria-current={aba === k ? "page" : undefined}
-            className={`flex-1 rounded-lg py-2 text-sm font-semibold ${aba === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}>
-            {nome}
-          </button>
-        ))}
-      </nav>
-      {aba === "treinar" && <Treino filtros={filtros} />}
-      {aba === "cadastro" && <Cadastro filtros={filtros} recarregarFiltros={carregarFiltros} />}
-      {aba === "importar" && (
-        <Cartao titulo="Importar questões" descricao="Uma linha por questão. Elas entram como rascunho, para você revisar antes de publicar.">
-          <ImportarCsv modelo={MODELO} nomeModelo="modelo-questoes.csv" enviar={questaoService.importar} aoGravar={carregarFiltros}
-            resumo={(r) => `${r.questoes} questão(ões).`} />
-        </Cartao>
+    <Pagina titulo="Banco de Questões">
+      <Aviso tipo="erro">{erro}</Aviso>
+      {acesso && !acesso.disponivel && <p className="text-lg">O banco de questões não está disponível no momento.</p>}
+      {acesso?.disponivel && (
+        <>
+          {dono && (
+            <nav className="flex flex-wrap gap-x-6 gap-y-1 border-b border-linha">
+              {ABAS.map(([k, nome]) => (
+                <button key={k} onClick={() => setAba(k)} aria-current={aba === k ? "page" : undefined}
+                  className={`cursor-pointer border-b-4 py-2 ${aba === k ? "border-laranja font-semibold" : "border-transparent text-pedra hover:text-grafite"}`}>
+                  {nome}
+                </button>
+              ))}
+            </nav>
+          )}
+          {aba === "treinar" && (
+            <>
+              <Treino filtros={filtros} />
+              {!dono && (
+                <div className="border-t border-linha pt-6">
+                  <p className="mb-3 max-w-prose text-pedra">
+                    Esta plataforma está em teste com a turma e pode mudar para outro endereço. Suas respostas e comentários ajudam a melhorá-la.
+                  </p>
+                  <Comentario rotulo="Dar minha opinião sobre a plataforma" />
+                </div>
+              )}
+            </>
+          )}
+          {aba === "cadastro" && <Cadastro filtros={filtros} recarregarFiltros={carregarFiltros} />}
+          {aba === "importar" && (
+            <Cartao titulo="Importar questões" descricao="Uma linha por questão. Elas entram como rascunho, para você revisar antes de publicar.">
+              <ImportarCsv modelo={MODELO} nomeModelo="modelo-questoes.csv" enviar={questaoService.importar} aoGravar={carregarFiltros}
+                resumo={(r) => `${r.questoes} questão(ões).`} />
+            </Cartao>
+          )}
+          {aba === "comentarios" && <Comentarios />}
+          {aba === "acesso" && <Acesso liberado={acesso.liberado} aoMudar={carregarAcesso} />}
+        </>
       )}
     </Pagina>
   )

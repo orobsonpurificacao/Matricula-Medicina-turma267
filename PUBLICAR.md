@@ -42,9 +42,12 @@ A conta também precisa ser administradora. Sem essa linha, ninguém vê as tela
     docker compose up -d --build
     docker logs --tail 30 matricula267-api
     cd frontend && npm ci && npm run build
+    cp -r /var/www/matricula267/dist ~/dist-antes
+    cp -r dist/* /var/www/matricula267/dist/
 
-Se o Nginx não serve direto de `frontend/dist`, copie o conteúdo para a pasta
-que ele usa. Para anexos de até 25 MB, o bloco do site precisa de
+Se não houver Node na VPS, gere o build no seu computador e envie com
+`scp -P 22022 -r dist/* root@143.95.223.21:/var/www/matricula267/dist/`.
+Para anexos de até 25 MB, o bloco do site precisa de
 `client_max_body_size 26m;` (depois: `nginx -t && systemctl reload nginx`).
 
 ## 6. Virar o semestre
@@ -52,12 +55,17 @@ que ele usa. Para anexos de até 25 MB, o bloco do site precisa de
 Painel → Semestre letivo: encerrar 2026.2, importar as turmas e editar os
 avisos. Depois, no painel, abrir o período.
 
+## 7. Abrir o Banco de Questões
+
+Banco de Questões → Cadastro: publicar as questões. Depois, em Acesso, abrir
+para a turma. No mesmo lugar dá para fechar e baixar o banco completo.
+
 ## Voltar atrás
 
     docker compose down
     cp ~/matricula-antes.db matricula.db
     git checkout main
     docker compose up -d --build
-    cd frontend && npm ci && npm run build
+    cp -r ~/dist-antes/* /var/www/matricula267/dist/
 
 O backup feito pela virada fica em `backups/`.

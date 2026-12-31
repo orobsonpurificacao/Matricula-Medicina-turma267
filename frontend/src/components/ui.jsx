@@ -1,33 +1,31 @@
-import { useNavigate } from "react-router-dom"
+import { Link } from "react-router-dom"
+import Topo from "./Topo"
 
 const CAMPO =
-  "w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-100"
+  "w-full rounded-md border border-pedra/50 bg-white px-3.5 py-2.5 text-base text-grafite outline-none transition placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-laranja"
 
-export function Pagina({ titulo, voltar = "/home", rotuloVoltar = "Início", acoes, largura = "max-w-3xl", children }) {
-  const navigate = useNavigate()
+export function Pagina({ titulo, voltar = "/home", rotuloVoltar = "Início", acoes, largura = "max-w-4xl", children }) {
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-800">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white shadow-sm">
-        <div className={`mx-auto flex ${largura} flex-wrap items-center gap-3 px-4 py-3`}>
-          <button
-            onClick={() => navigate(voltar)}
-            className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
-          >
-            ← {rotuloVoltar}
-          </button>
-          <h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">{titulo}</h1>
+    <div className="min-h-dvh bg-white font-corpo lining-nums text-grafite">
+      <Topo />
+      <main className={`mx-auto flex ${largura} flex-col gap-6 px-5 pb-16 sm:px-8`}>
+        <div className="flex flex-wrap items-end justify-between gap-4 pt-8 sm:pt-10">
+          <div className="min-w-0">
+            <Link to={voltar} className="text-pedra underline underline-offset-4 hover:text-grafite">{rotuloVoltar}</Link>
+            <h1 className="mt-2 font-titulo text-3xl font-bold leading-tight sm:text-4xl">{titulo}</h1>
+          </div>
           {acoes}
         </div>
-      </header>
-      <main className={`mx-auto flex ${largura} flex-col gap-4 px-4 py-6`}>{children}</main>
+        {children}
+      </main>
     </div>
   )
 }
 
 export function Cartao({ titulo, descricao, children }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      {titulo && <h2 className="text-base font-semibold text-slate-900">{titulo}</h2>}
+    <section className="border border-linha bg-white p-5 sm:p-6">
+      {titulo && <h2 className="font-titulo text-xl font-bold">{titulo}</h2>}
       {descricao && <p className="mt-1 text-sm leading-6 text-slate-500">{descricao}</p>}
       <div className={titulo ? "mt-4" : ""}>{children}</div>
     </section>
@@ -36,7 +34,7 @@ export function Cartao({ titulo, descricao, children }) {
 
 export function Botao({ tipo = "primario", className = "", ...props }) {
   const estilos = {
-    primario: "bg-orange-500 text-white shadow-sm hover:bg-orange-600",
+    primario: "bg-grafite text-white hover:bg-black",
     secundario: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
     perigo: "border border-red-300 bg-white text-red-700 hover:bg-red-50",
   }
@@ -44,7 +42,7 @@ export function Botao({ tipo = "primario", className = "", ...props }) {
     <button
       type="button"
       {...props}
-      className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-orange-100 disabled:cursor-not-allowed disabled:opacity-50 ${estilos[tipo]} ${className}`}
+      className={`rounded-md px-5 py-3 text-[15px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-laranja disabled:cursor-not-allowed disabled:opacity-50 ${estilos[tipo]} ${className}`}
     />
   )
 }
