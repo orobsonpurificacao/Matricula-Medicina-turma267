@@ -44,12 +44,12 @@ function Porta({ icone, nome, detalhe, para }) {
       </span>
     </>
   )
-  const base = "flex h-full min-h-52 flex-col items-center justify-center px-3 py-8 text-center sm:min-h-72 sm:px-8"
+  const base = "flex h-full min-h-48 flex-col items-center justify-center rounded-2xl border-2 px-3 py-7 text-center sm:min-h-64 sm:px-8"
   return (
-    <li className="border-linha odd:border-r nth-[-n+2]:border-b">
+    <li>
       {para
-        ? <Link to={para} className={`${base} hover:bg-[#fff1e8] focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-laranja`}>{miolo}</Link>
-        : <div className={`${base} [&_svg]:opacity-40`}>{miolo}</div>}
+        ? <Link to={para} className={`${base} border-grafite transition-colors hover:border-laranja hover:bg-[#fff1e8] focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-laranja`}>{miolo}</Link>
+        : <div className={`${base} border-dashed border-linha [&_svg]:opacity-40`}>{miolo}</div>}
     </li>
   )
 }
@@ -74,7 +74,7 @@ export default function Inicio() {
       <Topo />
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-5 pb-10 sm:px-8">
         <h1 className="py-8 font-titulo text-3xl font-bold sm:py-10 sm:text-4xl">Olá, {aluno.nome?.trim().split(/\s+/)[0]}</h1>
-        <ul className="grid flex-1 auto-rows-fr grid-cols-2 border-2 border-grafite">
+        <ul className="grid grid-cols-2 gap-4 sm:gap-8">
           <Porta icone="aluno" nome="Página do aluno" detalhe={matricula} para="/aluno" />
           <Porta icone="questoes" nome="Banco de Questões" detalhe={questoes ? "Residência e ENAMED" : "Residência e ENAMED, em breve"} para={questoes && "/questoes"} />
           <Porta icone="calendario" nome={`Calendário ${semestre}`} detalhe="Matrícula, aulas e feriados" para="/calendario" />
