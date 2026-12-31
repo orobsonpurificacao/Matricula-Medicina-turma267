@@ -10,6 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/hanken-grotesk": "^6.0.2",
+    "@fontsource/zilla-slab": "^6.0.0",
     "@tailwindcss/vite": "^4.3.2",
     "axios": "^1.18.1",
     "react": "^19.2.7",

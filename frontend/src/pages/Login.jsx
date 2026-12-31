@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { adminService, alunoService, inscricaoService } from '../services/api'
+import { alunoService } from '../services/api'
 import { usePeriodo } from '../services/sessao'
 import mascoteTurma267 from '../assets/mascote-turma-267.jpeg'
 
@@ -37,17 +37,7 @@ export default function Login() {
         return
       }
 
-      // 2º acesso (já tem alguma inscrição feita) cai na Home; quem nunca
-      // escolheu nada ainda vai direto pra tela de escolha de disciplinas.
-      try {
-        const [inscricoes, p] = await Promise.all([
-          inscricaoService.minhas(res.data.matricula),
-          adminService.getPeriodo(),
-        ])
-        navigate(inscricoes.data.length > 0 || !p.data.aberto ? '/home' : '/disciplinas')
-      } catch {
-        navigate('/disciplinas')
-      }
+      navigate('/home')
     } catch (err) {
       if (err.response?.status === 404) {
         navigate('/cadastro')

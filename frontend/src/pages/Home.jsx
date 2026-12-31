@@ -1,114 +1,195 @@
-import { useNavigate } from "react-router-dom"
-import { sair, usePeriodo } from "../services/sessao"
+import { useEffect, useMemo, useState } from "react"
+import { Link, useNavigate } from "react-router-dom"
+import { disciplinaService, inscricaoService } from "../services/api"
+import { alunoLocal, sair, usePeriodo } from "../services/sessao"
+import { DIAS_ORDEM, parseHorario } from "../utils/grade"
+import mascote from "../assets/mascote.webp"
+
+const NOMES = { Seg: "Segunda", Ter: "Terça", Qua: "Quarta", Qui: "Quinta", Sex: "Sexta", Sáb: "Sábado" }
+const OBSERVACAO = {
+  pendente: "Aguardando análise",
+  fila: "Fora das vagas",
+  alternativa_pendente: "Alternativa em análise",
+}
+
+function Semana({ aulas }) {
+  const hoje = DIAS_ORDEM[new Date().getDay() - 1]
+  const [tudo, setTudo] = useState(false)
+  const dias = DIAS_ORDEM.filter((d) => d !== "Sáb" || aulas.some((a) => a.dia === "Sáb"))
+  // No celular, durante a semana, começa só pelo dia de hoje
+  const recolher = dias.includes(hoje) && !tudo
+  return (
+    <>
+    <ol className={`mt-6 grid border-t-2 border-grafite ${dias.length === 6 ? "md:grid-cols-6" : "md:grid-cols-5"}`}>
+      {dias.map((dia) => {
+        const doDia = aulas.filter((a) => a.dia === dia).sort((a, b) => a.inicio.localeCompare(b.inicio))
+        const ehHoje = dia === hoje
+        return (
+          <li
+            key={dia}
+            aria-current={ehHoje ? "date" : undefined}
+            className={`${recolher && !ehHoje ? "hidden" : "grid"} grid-cols-[5.5rem_1fr] gap-3 border-b border-linha px-3 py-4 md:block md:min-h-64 md:border-b-0 md:border-r md:last:border-r-0 ${ehHoje ? "bg-laranja" : ""}`}
+          >
+            <h3 className="font-titulo text-lg font-bold leading-6">
+              {NOMES[dia]}
+              {ehHoje && <span className="block font-corpo text-sm font-medium">Hoje</span>}
+            </h3>
+            {doDia.length === 0 ? (
+              <p className={`md:mt-4 ${ehHoje ? "" : "text-pedra"}`}>Sem aulas</p>
+            ) : (
+              <ul className="flex flex-col gap-4 md:mt-4">
+                {doDia.map((a) => (
+                  <li key={a.chave} className="leading-snug">
+                    <p className="text-sm tabular-nums">{a.inicio} às {a.fim}</p>
+                    <p className="font-semibold">{a.disciplina}</p>
+                    <p className={`text-sm ${ehHoje ? "" : "text-pedra"}`}>
+                      {a.tipo === "T" ? "Teórica" : "Prática"}, turma {a.turma}
+                    </p>
+                    {OBSERVACAO[a.status] && <p className="text-sm font-semibold underline decoration-2 underline-offset-2">{OBSERVACAO[a.status]}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        )
+      })}
+    </ol>
+    {dias.includes(hoje) && (
+      <button
+        onClick={() => setTudo(!tudo)}
+        aria-expanded={tudo}
+        className="mt-3 cursor-pointer py-2 font-semibold underline decoration-laranja decoration-2 underline-offset-4 md:hidden"
+      >
+        {tudo ? "Mostrar só hoje" : "Ver a semana toda"}
+      </button>
+    )}
+    </>
+  )
+}
+
+function Atalho({ para, nome, descricao }) {
+  return (
+    <li className="border-b border-linha">
+      <Link
+        to={para}
+        className="group block py-4 outline-offset-2 focus-visible:outline-2 focus-visible:outline-laranja"
+      >
+        <span className="text-lg font-semibold decoration-laranja decoration-2 underline-offset-4 group-hover:underline">{nome}</span>
+        <span className="mt-0.5 block text-pedra">{descricao}</span>
+      </Link>
+    </li>
+  )
+}
 
 export default function Home() {
   const navigate = useNavigate()
   const periodo = usePeriodo()
-  const aluno = JSON.parse(localStorage.getItem("aluno") || "{}")
+  const aluno = alunoLocal() || {}
+  const { matricula } = aluno
+  const [dados, setDados] = useState(null)
+  const [erro, setErro] = useState(false)
 
-  function handleSair() {
-    sair().then(() => navigate("/"))
-  }
+  useEffect(() => {
+    Promise.all([inscricaoService.minhas(matricula), disciplinaService.listar()])
+      .then(([i, d]) => setDados({ inscricoes: i.data, disciplinas: d.data }))
+      .catch(() => setErro(true))
+  }, [matricula])
+
+  const aulas = useMemo(() => {
+    if (!dados) return []
+    const nomes = Object.fromEntries(dados.disciplinas.flatMap((d) => d.turmas.map((t) => [t.id, d.nome])))
+    return dados.inscricoes.flatMap((i) =>
+      parseHorario(i.turma.horario).flatMap((h) =>
+        h.dias.map((dia) => ({
+          chave: `${i.id}-${dia}-${h.inicio}`, dia, inicio: h.inicio, fim: h.fim, status: i.status,
+          disciplina: nomes[i.turma_id] || "Disciplina", tipo: i.turma.tipo, turma: i.turma.numero,
+        }))),
+    )
+  }, [dados])
+
+  const temInscricao = dados?.inscricoes.length > 0
+  const liberada = (sim, texto) => (sim || aluno.is_admin ? texto : "Ainda não liberada pelos administradores")
+  const acao = "inline-block rounded-md bg-grafite px-5 py-3 font-semibold text-white outline-offset-4 hover:bg-black focus-visible:outline-2 focus-visible:outline-laranja"
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-800">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white shadow-sm">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-4 py-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-orange-200 bg-orange-50 text-xs font-semibold text-orange-700">
-            {aluno.nome?.charAt(0) || "A"}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-slate-800">{aluno.nome}</p>
-            <p className="text-xs text-slate-500">CR {aluno.cr} · Mat. {aluno.matricula}</p>
-          </div>
-          {aluno.is_admin && (
-            <button
-              onClick={() => navigate("/admin")}
-              className="shrink-0 rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700 transition hover:bg-orange-100"
-            >
-              Painel do Administrador
-            </button>
-          )}
-          <button
-            onClick={() => navigate("/trocar-senha")}
-            className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-50"
-          >
-            Trocar senha
-          </button>
-          <button
-            onClick={handleSair}
-            className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-50"
-          >
-            Sair
-          </button>
+    <div className="min-h-dvh bg-white font-corpo lining-nums text-grafite">
+      <header className="border-b border-linha">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 sm:px-8">
+          <Link to="/home" className="mr-auto flex items-center gap-3 font-titulo text-xl font-bold">
+            <img src={mascote} alt="" width="44" height="44" />
+            Turma 267
+          </Link>
+          <nav className="flex flex-wrap gap-x-5 gap-y-1 text-[15px]">
+            {aluno.is_admin && <Link to="/admin" className="py-1 font-semibold hover:underline">Administração</Link>}
+            <Link to="/trocar-senha" className="py-1 hover:underline">Trocar senha</Link>
+            <button onClick={() => sair().then(() => navigate("/"))} className="cursor-pointer py-1 hover:underline">Sair</button>
+          </nav>
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-3xl flex-col items-center px-4 py-12 text-center">
-
-        <div className="mb-10 w-full rounded-3xl border border-orange-200 bg-orange-50 px-6 py-10 shadow-sm sm:px-10 sm:py-14">
-          <p className="text-2xl font-bold text-orange-900 sm:text-3xl">
-            {periodo?.aviso_titulo ||
-              (periodo?.aberto ? "Pré-matrícula aberta" : "Pré-matrícula fechada")}
-          </p>
-          {periodo && <p className="mt-2 text-lg text-orange-800">Semestre {periodo.semestre_letivo}</p>}
-          {periodo?.aviso_texto && (
-            <p className="mt-4 whitespace-pre-line text-sm font-medium text-orange-700 sm:text-base">
-              {periodo.aviso_texto}
-            </p>
-          )}
-          {periodo?.aberto && (
-            <button
-              onClick={() => navigate("/disciplinas")}
-              className="mt-6 rounded-xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600"
-            >
-              Escolher disciplinas
-            </button>
-          )}
-        </div>
-
-        {aluno.pode_conteudo && (
-          <div className="mb-4 grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
-            {[["/questoes", "🧠", "Banco de questões"], ["/curso", "📊", "Curso de dados públicos"]].map(
-              ([rota, icone, nome]) => (
-                <button
-                  key={rota}
-                  onClick={() => navigate(rota)}
-                  className="flex flex-col items-center gap-2 rounded-2xl border border-orange-200 bg-white p-6 text-center shadow-sm transition hover:border-orange-400"
-                >
-                  <span className="text-2xl">{icone}</span>
-                  <span className="text-sm font-medium text-slate-700">{nome}</span>
-                  <span className="text-xs text-slate-500">Visível só para você</span>
-                </button>
-              ),
+      <main className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
+        <section className="grid gap-6 py-10 md:grid-cols-[1fr_auto] md:items-end md:py-14">
+          <div>
+            <h1 className="font-titulo text-4xl font-bold leading-tight sm:text-5xl">Olá, {aluno.nome?.trim().split(/\s+/)[0]}</h1>
+            <p className="mt-2 text-pedra">Matrícula {matricula}, CR {String(aluno.cr ?? "").replace(".", ",")}</p>
+            {!aluno.validado && (
+              <p className="mt-3 max-w-prose">
+                Seu histórico está em análise. Você já pode escolher turmas, mas só disputa vaga depois que um administrador validar.
+              </p>
             )}
           </div>
-        )}
+          {periodo && (
+            <div className="max-w-md border-l-4 border-laranja pl-4 md:text-left">
+              <p className="font-semibold">
+                {periodo.aviso_titulo || `Pré-matrícula ${periodo.semestre_letivo} ${periodo.aberto ? "aberta" : "fechada"}`}
+              </p>
+              {periodo.aberto && periodo.prazo_inscricao && <p>Escolha suas turmas até {periodo.prazo_inscricao}.</p>}
+              {periodo.aviso_texto && <p className="whitespace-pre-line text-pedra">{periodo.aviso_texto}</p>}
+            </div>
+          )}
+        </section>
 
-        <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-3">
-          <button
-            onClick={() => navigate("/minha-grade")}
-            className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm transition hover:border-orange-300"
-          >
-            <span className="text-2xl">📅</span>
-            <span className="text-sm font-medium text-slate-700">Consultar minha grade</span>
-          </button>
-          <button
-            onClick={() => navigate("/alocacao")}
-            className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm transition hover:border-orange-300"
-          >
-            <span className="text-2xl">🏫</span>
-            <span className="text-sm font-medium text-slate-700">Consultar Alocação</span>
-          </button>
-          <button
-            onClick={() => navigate("/escalonamento")}
-            className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm transition hover:border-orange-300"
-          >
-            <span className="text-2xl">📋</span>
-            <span className="text-sm font-medium text-slate-700">Ver escalonamento</span>
-          </button>
+        <section aria-labelledby="semana">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="semana" className="font-titulo text-2xl font-bold">
+              Sua semana{periodo ? ` em ${periodo.semestre_letivo}` : ""}
+            </h2>
+            {periodo?.aberto && temInscricao && <Link to="/disciplinas" className={acao}>Mudar turmas</Link>}
+          </div>
+          {erro && <p role="alert" className="mt-4 text-red-800">Não foi possível carregar suas turmas. Atualize a página para tentar de novo.</p>}
+          {dados && temInscricao && <Semana aulas={aulas} />}
+          {dados && !temInscricao && (
+            <div className="mt-6 border-y-2 border-grafite py-10">
+              <p className="max-w-prose text-lg">
+                {periodo?.aberto
+                  ? "Você ainda não escolheu turmas. Assim que escolher, seus horários aparecem aqui."
+                  : "Você não tem turmas neste semestre. Quando a pré-matrícula abrir, a escolha é feita por aqui."}
+              </p>
+              {periodo?.aberto && <Link to="/disciplinas" className={`${acao} mt-5`}>Escolher turmas</Link>}
+            </div>
+          )}
+        </section>
+
+        <div className="mt-14 grid gap-x-16 gap-y-12 md:grid-cols-2">
+          <section>
+            <h2 className="font-titulo text-2xl font-bold">Matrícula</h2>
+            <ul className="mt-3 border-t border-linha">
+              <Atalho para="/minha-grade" nome="Minha grade" descricao="Horários e semestres anteriores" />
+              <Atalho para="/alocacao" nome="Alocação" descricao={liberada(periodo?.alocacao_liberada, "Quem ficou em cada turma")} />
+              <Atalho para="/escalonamento" nome="Escalonamento" descricao={liberada(periodo?.escalonamento_liberado, "Sua posição na ordem de escolha")} />
+            </ul>
+          </section>
+          {aluno.pode_conteudo && (
+            <section>
+              <h2 className="font-titulo text-2xl font-bold">Estudo</h2>
+              <ul className="mt-3 border-t border-linha">
+                <Atalho para="/questoes" nome="Banco de questões" descricao="Treine e acompanhe seu desempenho (só você vê)" />
+                <Atalho para="/curso" nome="Curso de dados públicos" descricao="Aulas, exercícios e materiais (só você vê)" />
+              </ul>
+            </section>
+          )}
         </div>
-      </div>
+      </main>
     </div>
   )
 }

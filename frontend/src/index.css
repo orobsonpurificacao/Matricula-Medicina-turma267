@@ -1,1 +1,14 @@
 @import "tailwindcss";
+@import "@fontsource/zilla-slab/latin-600.css";
+@import "@fontsource/zilla-slab/latin-700.css";
+@import "@fontsource-variable/hanken-grotesk";
+
+/* Cores tiradas do escudo da turma */
+@theme {
+  --font-corpo: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-titulo: "Zilla Slab", ui-serif, Georgia, serif;
+  --color-laranja: #ff6a13;
+  --color-grafite: #25282d;
+  --color-pedra: #5c626b;
+  --color-linha: #dcdfe3;
+}
