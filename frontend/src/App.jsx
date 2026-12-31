@@ -3,7 +3,9 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import Login from './pages/Login'
 import Cadastro from './pages/Cadastro'
 import Disciplinas from './pages/Disciplinas'
-import Home from './pages/Home'
+import Inicio from './pages/Inicio'
+import PaginaAluno from './pages/PaginaAluno'
+import Calendario from './pages/Calendario'
 import MinhaGrade from './pages/MinhaGrade'
 import Confirmacao from './pages/Confirmacao'
 import Resultado from './pages/Resultado'
@@ -22,9 +24,15 @@ const Questoes = lazy(() => import('./pages/Questoes'))
 const Curso = lazy(() => import('./pages/Curso'))
 const Aula = lazy(() => import('./pages/Aula'))
 
+function RotaLogada({ children }) {
+  return alunoLocal() ? children : <Navigate to="/" replace />
+}
+
+// Área da pré-matrícula: exige CR do semestre e histórico em dia
 function RotaProtegida({ children }) {
   const aluno = alunoLocal()
   if (!aluno) return <Navigate to="/" replace />
+  if (aluno.recusado) return <Navigate to="/reenviar-comprovante" replace />
   if (aluno.precisa_atualizar) return <Navigate to="/atualizar-cr" replace />
   return children
 }
@@ -61,7 +69,13 @@ export default function App() {
           <RotaProtegida><Disciplinas /></RotaProtegida>
         } />
         <Route path="/home" element={
-          <RotaProtegida><Home /></RotaProtegida>
+          <RotaLogada><Inicio /></RotaLogada>
+        } />
+        <Route path="/aluno" element={
+          <RotaProtegida><PaginaAluno /></RotaProtegida>
+        } />
+        <Route path="/calendario" element={
+          <RotaLogada><Calendario /></RotaLogada>
         } />
         <Route path="/minha-grade" element={
           <RotaProtegida><MinhaGrade /></RotaProtegida>
@@ -79,10 +93,10 @@ export default function App() {
           <RotaProtegida><Alocacao /></RotaProtegida>
         } />
         <Route path="/trocar-senha" element={
-          <RotaProtegida><TrocarSenha /></RotaProtegida>
+          <RotaLogada><TrocarSenha /></RotaLogada>
         } />
         <Route path="/reenviar-comprovante" element={
-          <RotaProtegida><ReenviarComprovante /></RotaProtegida>
+          <RotaLogada><ReenviarComprovante /></RotaLogada>
         } />
         <Route path="/atualizar-cr" element={<AtualizarCR />} />
         <Route path="/admin/semestre" element={

@@ -153,6 +153,12 @@ export const cursoService = {
   removerAnexo: (id, arquivoId) => api.delete(`/curso/aulas/${id}/arquivos/${arquivoId}`),
 }
 
+export const calendarioService = {
+  listar: () => api.get("/calendario"),
+  salvar: (e) => (e.id ? api.put(`/calendario/${e.id}`, e) : api.post("/calendario", e)),
+  excluir: (id) => api.delete(`/calendario/${id}`),
+}
+
 export const urlArquivo = (id) => `/api/conteudo/arquivos/${id}`
 
 export default api

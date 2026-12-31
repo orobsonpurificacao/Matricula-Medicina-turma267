@@ -214,10 +214,10 @@ export default function Disciplinas() {
             <p className="text-xs text-slate-500">CR {aluno.cr} · Mat. {aluno.matricula}</p>
           </div>
           <button
-            onClick={() => navigate("/home")}
+            onClick={() => navigate("/aluno")}
             className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
           >
-            Início
+            Página do aluno
           </button>
           <button
             onClick={() => navigate("/escalonamento")}

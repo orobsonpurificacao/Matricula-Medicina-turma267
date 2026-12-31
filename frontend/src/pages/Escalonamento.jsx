@@ -50,7 +50,7 @@ export default function Escalonamento() {
         </div>
         <p className="text-base font-semibold text-slate-800">Escalonamento em processamento</p>
         <button
-          onClick={() => navigate("/home")}
+          onClick={() => navigate("/aluno")}
           className="mt-2 text-xs font-medium text-slate-500 hover:text-slate-700"
         >
           ← Voltar
@@ -64,7 +64,7 @@ export default function Escalonamento() {
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white shadow-sm">
         <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
           <button
-            onClick={() => navigate("/home")}
+            onClick={() => navigate("/aluno")}
             className="shrink-0 text-sm text-slate-500 hover:text-slate-700"
           >
             ← Voltar

@@ -53,7 +53,7 @@ export default function Curso() {
   const feitas = aulas.filter((a) => a.concluida).length
 
   return (
-    <Pagina titulo="Curso de dados públicos">
+    <Pagina titulo="Pesquisa com dados públicos">
       <Aviso tipo="erro">{erro}</Aviso>
       {modulos?.length === 0 && editando !== "novo" && (
         <Cartao titulo="O curso ainda está vazio"

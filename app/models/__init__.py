@@ -1,6 +1,6 @@
 from sqlalchemy import (
     Column, Integer, String, Float, Boolean, ForeignKey,
-    DateTime, Enum, Text, JSON
+    Date, DateTime, Enum, Text, JSON
 )
 from sqlalchemy.orm import relationship, declarative_base
 from datetime import datetime
@@ -222,3 +222,14 @@ class ProgressoAula(Base):
     aula_id = Column(Integer, ForeignKey("aulas.id"), primary_key=True)
     aluno_id = Column(Integer, ForeignKey("alunos.id"), primary_key=True)
     concluida_em = Column(DateTime, default=datetime.utcnow)
+
+
+class EventoCalendario(Base):
+    """Calendário acadêmico. Começa com as datas oficiais e o admin edita na tela."""
+    __tablename__ = "eventos_calendario"
+    id = Column(Integer, primary_key=True)
+    semestre_letivo = Column(String(10), nullable=False, index=True)
+    titulo = Column(String(200), nullable=False)
+    inicio = Column(Date, nullable=False)
+    fim = Column(Date, nullable=False)
+    tipo = Column(String(10), nullable=False)

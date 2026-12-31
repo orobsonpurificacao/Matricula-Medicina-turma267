@@ -212,3 +212,25 @@ def test_curso(api):
     assert c.delete(f"/curso/modulos/{s[0]['id']}").status_code == 400
     assert c.delete(f"/curso/aulas/{aula['id']}").status_code == 204
     assert c.get(f"/conteudo/arquivos/{arq}").status_code == 404
+
+
+def test_calendario(api):
+    adm, al = entrar(api, "221000"), entrar(api, "221001")
+    datas = {e["titulo"]: (e["inicio"], e["fim"]) for e in al.get("/calendario").json()}
+    assert datas["Matrícula web"] == ("2027-02-24", "2027-02-26")
+    assert datas["Início do período letivo"][0] == "2027-03-15"
+    # Segunda a sábado entre início e fim, menos os dias sem aula, dá os 100 dias letivos da SUPAC
+    from datetime import date, timedelta
+    sem = set()
+    for e in al.get("/calendario").json():
+        if e["tipo"] == "sem_aula":
+            i, f = date.fromisoformat(e["inicio"]), date.fromisoformat(e["fim"])
+            sem |= {i + timedelta(n) for n in range((f - i).days + 1)}
+    todos = [date(2027, 3, 15) + timedelta(n) for n in range((date(2027, 7, 22) - date(2027, 3, 15)).days + 1)]
+    assert len([d for d in todos if d.weekday() < 6 and d not in sem]) == 100
+    novo = dict(semestre_letivo="2027.1", titulo="Prova", inicio="2027-04-05", fim="2027-04-05", tipo="turma")
+    assert al.post("/calendario", json=novo).status_code == 403
+    r = adm.post("/calendario", json=novo)
+    assert r.status_code == 201
+    assert adm.put(f"/calendario/{r.json()['id']}", json={**novo, "fim": "2027-04-01"}).status_code == 422
+    assert adm.delete(f"/calendario/{r.json()['id']}").status_code == 204

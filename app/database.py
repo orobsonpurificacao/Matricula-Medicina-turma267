@@ -28,6 +28,7 @@ def init_db():
     _criar_indices_unicos()
     _seed_disciplinas()
     _seed_periodo()
+    _seed_calendario()
 
 
 def _migrar_colunas_novas():
@@ -199,6 +200,15 @@ def _criar_indices_unicos():
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_inscricoes_aluno_turma "
             "ON inscricoes (aluno_id, turma_id)"
         ))
+
+
+def _seed_calendario():
+    from app.routers.calendario import seed_calendario
+    db = SessionLocal()
+    try:
+        seed_calendario(db)
+    finally:
+        db.close()
 
 
 def _seed_periodo():

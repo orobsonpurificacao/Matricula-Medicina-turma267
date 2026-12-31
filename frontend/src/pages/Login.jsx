@@ -27,16 +27,6 @@ export default function Login() {
 
       localStorage.setItem('aluno', JSON.stringify(res.data))
 
-      if (res.data.recusado) {
-        navigate('/reenviar-comprovante')
-        return
-      }
-
-      if (res.data.precisa_atualizar) {
-        navigate('/atualizar-cr')
-        return
-      }
-
       navigate('/home')
     } catch (err) {
       if (err.response?.status === 404) {

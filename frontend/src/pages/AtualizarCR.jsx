@@ -14,7 +14,7 @@ export default function AtualizarCR() {
   const [enviando, setEnviando] = useState(false)
 
   if (!aluno) return <Navigate to="/" replace />
-  if (!aluno.precisa_atualizar && !enviando) return <Navigate to="/home" replace />
+  if (!aluno.precisa_atualizar && !enviando) return <Navigate to="/aluno" replace />
 
   async function enviar(e) {
     e.preventDefault()
@@ -27,7 +27,7 @@ export default function AtualizarCR() {
     try {
       const { data } = await alunoService.atualizarCR(valor, arquivo)
       localStorage.setItem("aluno", JSON.stringify(data))
-      navigate(periodo?.aberto ? "/disciplinas" : "/home")
+      navigate(periodo?.aberto ? "/disciplinas" : "/aluno")
     } catch (err) {
       setErro(mensagemErro(err, "Não foi possível enviar."))
       setEnviando(false)

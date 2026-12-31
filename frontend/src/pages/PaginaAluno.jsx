@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { Link } from "react-router-dom"
 import { disciplinaService, inscricaoService } from "../services/api"
-import { alunoLocal, sair, usePeriodo } from "../services/sessao"
+import { alunoLocal, usePeriodo } from "../services/sessao"
 import { DIAS_ORDEM, parseHorario } from "../utils/grade"
-import mascote from "../assets/mascote.webp"
+import Topo from "../components/Topo"
 
 const NOMES = { Seg: "Segunda", Ter: "Terça", Qua: "Quarta", Qui: "Quinta", Sex: "Sexta", Sáb: "Sábado" }
 const OBSERVACAO = {
@@ -81,8 +81,7 @@ function Atalho({ para, nome, descricao }) {
   )
 }
 
-export default function Home() {
-  const navigate = useNavigate()
+export default function PaginaAluno() {
   const periodo = usePeriodo()
   const aluno = alunoLocal() || {}
   const { matricula } = aluno
@@ -113,25 +112,13 @@ export default function Home() {
 
   return (
     <div className="min-h-dvh bg-white font-corpo lining-nums text-grafite">
-      <header className="border-b border-linha">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 sm:px-8">
-          <Link to="/home" className="mr-auto flex items-center gap-3 font-titulo text-xl font-bold">
-            <img src={mascote} alt="" width="44" height="44" />
-            Turma 267
-          </Link>
-          <nav className="flex flex-wrap gap-x-5 gap-y-1 text-[15px]">
-            {aluno.is_admin && <Link to="/admin" className="py-1 font-semibold hover:underline">Administração</Link>}
-            <Link to="/trocar-senha" className="py-1 hover:underline">Trocar senha</Link>
-            <button onClick={() => sair().then(() => navigate("/"))} className="cursor-pointer py-1 hover:underline">Sair</button>
-          </nav>
-        </div>
-      </header>
+      <Topo />
 
       <main className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
         <section className="grid gap-6 py-10 md:grid-cols-[1fr_auto] md:items-end md:py-14">
           <div>
-            <h1 className="font-titulo text-4xl font-bold leading-tight sm:text-5xl">Olá, {aluno.nome?.trim().split(/\s+/)[0]}</h1>
-            <p className="mt-2 text-pedra">Matrícula {matricula}, CR {String(aluno.cr ?? "").replace(".", ",")}</p>
+            <h1 className="font-titulo text-4xl font-bold leading-tight sm:text-5xl">Página do aluno</h1>
+            <p className="mt-2 text-pedra">{aluno.nome}, matrícula {matricula}, CR {String(aluno.cr ?? "").replace(".", ",")}</p>
             {!aluno.validado && (
               <p className="mt-3 max-w-prose">
                 Seu histórico está em análise. Você já pode escolher turmas, mas só disputa vaga depois que um administrador validar.
@@ -170,25 +157,14 @@ export default function Home() {
           )}
         </section>
 
-        <div className="mt-14 grid gap-x-16 gap-y-12 md:grid-cols-2">
-          <section>
-            <h2 className="font-titulo text-2xl font-bold">Matrícula</h2>
-            <ul className="mt-3 border-t border-linha">
-              <Atalho para="/minha-grade" nome="Minha grade" descricao="Horários e semestres anteriores" />
-              <Atalho para="/alocacao" nome="Alocação" descricao={liberada(periodo?.alocacao_liberada, "Quem ficou em cada turma")} />
-              <Atalho para="/escalonamento" nome="Escalonamento" descricao={liberada(periodo?.escalonamento_liberado, "Sua posição na ordem de escolha")} />
-            </ul>
-          </section>
-          {aluno.pode_conteudo && (
-            <section>
-              <h2 className="font-titulo text-2xl font-bold">Estudo</h2>
-              <ul className="mt-3 border-t border-linha">
-                <Atalho para="/questoes" nome="Banco de questões" descricao="Treine e acompanhe seu desempenho (só você vê)" />
-                <Atalho para="/curso" nome="Curso de dados públicos" descricao="Aulas, exercícios e materiais (só você vê)" />
-              </ul>
-            </section>
-          )}
-        </div>
+        <section className="mt-14">
+          <h2 className="font-titulo text-2xl font-bold">Matrícula</h2>
+          <ul className="mt-3 grid border-t border-linha md:grid-cols-3 md:gap-x-10">
+            <Atalho para="/minha-grade" nome="Minha grade" descricao="Horários e semestres anteriores" />
+            <Atalho para="/alocacao" nome="Alocação" descricao={liberada(periodo?.alocacao_liberada, "Quem ficou em cada turma")} />
+            <Atalho para="/escalonamento" nome="Escalonamento" descricao={liberada(periodo?.escalonamento_liberado, "Sua posição na ordem de escolha")} />
+          </ul>
+        </section>
       </main>
     </div>
   )

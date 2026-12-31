@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from app.database import engine, init_db
-from app.routers import alunos, disciplinas, inscricoes, admin, escalonamento, alocacao, semestre, questoes, curso
+from app.routers import alunos, disciplinas, inscricoes, admin, escalonamento, alocacao, semestre, questoes, curso, calendario
 
 app = FastAPI(
     title="Sistema de Matrícula",
@@ -20,6 +20,7 @@ app.include_router(alocacao.router)
 app.include_router(semestre.router)
 app.include_router(questoes.router)
 app.include_router(curso.router)
+app.include_router(calendario.router)
 
 
 

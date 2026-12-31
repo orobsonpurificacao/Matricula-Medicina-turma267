@@ -71,10 +71,10 @@ export default function MinhaGrade() {
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white shadow-sm">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-4 py-3">
           <button
-            onClick={() => navigate("/home")}
+            onClick={() => navigate("/aluno")}
             className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-50"
           >
-            ← Início
+            ← Página do aluno
           </button>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-slate-800">Minha grade</p>
