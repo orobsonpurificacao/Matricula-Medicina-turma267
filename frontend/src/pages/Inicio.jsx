@@ -25,6 +25,12 @@ const ICONES = {
       <path d="M14 27h3M31 27h3M14 34h3M22.5 34h3" /><path className={L} d="M21 24h6v6h-6z" />
     </>
   ),
+  titulos: (
+    <>
+      <path d="M10 4h28v40H10z" /><path d="M16 10h16v8H16z" />
+      <path d="M17 25h.01M24 25h.01M17 31h.01M24 31h.01M17 37h.01M24 37h.01M31 25h.01" /><path className={L} d="M31 31v6" />
+    </>
+  ),
   pesquisa: (
     <>
       <path d="M5 5v38h38" /><path d="M13 36v-8M21 36V22M29 36v-6" />
@@ -39,7 +45,7 @@ function Porta({ icone, nome, detalhe, para }) {
       <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round"
         aria-hidden="true" className="size-14 sm:size-24">{ICONES[icone]}</svg>
       <span className="mt-4 block sm:mt-6">
-        <span className="block text-balance font-titulo text-lg font-bold leading-tight sm:text-3xl">{nome}</span>
+        <span className="block text-balance font-titulo text-lg font-bold leading-tight sm:text-2xl">{nome}</span>
         <span className="mt-1 block text-sm text-pedra sm:mt-2 sm:text-base">{detalhe}</span>
       </span>
     </>
@@ -74,10 +80,11 @@ export default function Inicio() {
       <Topo />
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-5 pb-10 sm:px-8">
         <h1 className="py-8 font-titulo text-3xl font-bold sm:py-10 sm:text-4xl">Olá, {aluno.nome?.trim().split(/\s+/)[0]}</h1>
-        <ul className="grid grid-cols-2 gap-4 sm:gap-8">
+        <ul className="flex flex-wrap justify-center gap-4 sm:gap-6 [&>li]:w-[calc(50%-0.5rem)] sm:[&>li]:w-[calc(50%-0.75rem)] lg:[&>li]:w-[calc((100%-3rem)/3)]">
           <Porta icone="aluno" nome="Página do aluno" detalhe={matricula} para="/aluno" />
           <Porta icone="questoes" nome="Banco de Questões" detalhe={questoes ? "Residência e ENAMED" : "Residência e ENAMED, em breve"} para={questoes && "/questoes"} />
           <Porta icone="calendario" nome={`Calendário ${semestre}`} detalhe="Matrícula, aulas e feriados" para="/calendario" />
+          <Porta icone="titulos" nome="Calculadora USP" detalhe="Prova de títulos da residência" para="/calculadora-usp" />
           <Porta icone="pesquisa" nome="Pesquisa com dados públicos" detalhe={dono ? "Curso e materiais" : "Em breve"} para={dono && "/curso"} />
         </ul>
       </main>
