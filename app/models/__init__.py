@@ -242,6 +242,14 @@ class ModuloSite(Base):
     liberado = Column(Boolean, nullable=False, default=False)
 
 
+class OfertaSimulador(Base):
+    """Turmas do semestre no simulador de grade, lidas do PDF do SIGAA. Uma linha só."""
+    __tablename__ = "oferta_simulador"
+    id = Column(Integer, primary_key=True)
+    dados = Column(Text, nullable=False)
+    atualizado_em = Column(DateTime, default=datetime.utcnow)
+
+
 class FeedbackQuestoes(Base):
     """Sem questao_id, o comentário é sobre a plataforma."""
     __tablename__ = "feedback_questoes"

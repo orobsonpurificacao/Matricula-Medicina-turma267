@@ -120,6 +120,15 @@ export const semestreService = {
   importarTurmas: (csv, gravar) => api.post("/admin/semestre/importar-turmas", { csv, gravar }),
 }
 
+export const simuladorService = {
+  oferta: () => api.get("/simulador"),
+  trocar: (arquivo) => {
+    const dados = new FormData()
+    dados.append("pdf", arquivo)
+    return api.post("/admin/simulador", dados)
+  },
+}
+
 export const questaoService = {
   resumo: () => api.get("/questoes/resumo"),
   listar: (params) => api.get("/questoes", { params }),

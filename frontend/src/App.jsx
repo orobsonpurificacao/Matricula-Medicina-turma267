@@ -23,6 +23,7 @@ import { alunoLocal } from './services/sessao'
 const Questoes = lazy(() => import('./pages/Questoes'))
 const Curso = lazy(() => import('./pages/Curso'))
 const Aula = lazy(() => import('./pages/Aula'))
+const Simulador = lazy(() => import('./pages/Simulador'))
 const CalculadoraUSP = lazy(() => import('./pages/CalculadoraUSP'))
 
 function RotaLogada({ children }) {
@@ -104,6 +105,7 @@ export default function App() {
           <RotaProtegidaAdmin><Semestre /></RotaProtegidaAdmin>
         } />
         <Route path="/calculadora-usp" element={<RotaLogada><Suspense fallback={null}><CalculadoraUSP /></Suspense></RotaLogada>} />
+        <Route path="/simulador" element={<RotaLogada><Suspense fallback={null}><Simulador /></Suspense></RotaLogada>} />
         <Route path="/questoes" element={<RotaLogada><Suspense fallback={null}><Questoes /></Suspense></RotaLogada>} />
         <Route path="/curso" element={<RotaConteudo><Curso /></RotaConteudo>} />
         <Route path="/curso/aulas/:id" element={<RotaConteudo><Aula /></RotaConteudo>} />

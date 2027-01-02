@@ -31,6 +31,11 @@ const ICONES = {
       <path d="M17 25h.01M24 25h.01M17 31h.01M24 31h.01M17 37h.01M24 37h.01M31 25h.01" /><path className={L} d="M31 31v6" />
     </>
   ),
+  simulador: (
+    <>
+      <path d="M5 7h38v34H5zM5 15h38M17.5 7v34M30.5 7v34M5 28h38" /><path className={L} d="M20.5 18.5h7v6h-7z" />
+    </>
+  ),
   pesquisa: (
     <>
       <path d="M5 5v38h38" /><path d="M13 36v-8M21 36V22M29 36v-6" />
@@ -85,6 +90,7 @@ export default function Inicio() {
           <Porta icone="questoes" nome="Banco de Questões" detalhe={questoes ? "Residência e ENAMED" : "Residência e ENAMED, em breve"} para={questoes && "/questoes"} />
           <Porta icone="calendario" nome={`Calendário ${semestre}`} detalhe="Matrícula, aulas e feriados" para="/calendario" />
           <Porta icone="titulos" nome="Calculadora USP" detalhe="Prova de títulos da residência" para="/calculadora-usp" />
+          <Porta icone="simulador" nome="Simulador de grade" detalhe="Monte seus horários" para="/simulador" />
           <Porta icone="pesquisa" nome="Pesquisa com dados públicos" detalhe={dono ? "Curso e materiais" : "Em breve"} para={dono && "/curso"} />
         </ul>
       </main>
